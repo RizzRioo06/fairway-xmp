@@ -1,5 +1,40 @@
 # AI handoff
 
+## Node templates and PostgreSQL integration (2026-12-09)
+
+- Owner authorized checkpointing current work and combining Node templates with
+  PostgreSQL on `feature/node-postgresql-integration`. Base checkpoint `d961edf`
+  preserves the previous uncommitted PostgreSQL/UI/terminal/fixture changes;
+  templates come from `feature/node-project-templates` at `3f81e1e`.
+- Resolved desktop command/lifecycle, simulated backend and documentation conflicts
+  by retaining both features. Quit cancels explorer work and Node installations;
+  Quit/update cleanup attempts installations, Node runs and managed PostgreSQL
+  even if another cleanup fails. Existing PHP cleanup remains in place. The shared
+  cleanup regression covers all 16 combinations including PHP cleanup errors.
+- Node creation remains macOS-first; merging does not enable native Windows/Linux
+  templates or wire generated projects to PostgreSQL. No dependency/runtime pins,
+  global defaults, installed app, user database or personal project were changed.
+- Verification on the combined source: production frontend build, all 80 TS unit
+  tests, 67 Node Rust tests (17 opt-in/internal exclusions), 37 PostgreSQL Rust tests
+  (two native opt-ins excluded), eight lifecycle tests, 15 terminal tests, eight
+  Windows PostgreSQL Python fixtures, strict all-target/all-feature desktop Clippy,
+  TypeScript, formatting and whitespace checks passed. The unused fixture helper
+  now compiles only with its caller's `node-install-fixtures` feature.
+- New focused browser fixture passed four cases: Chromium/WebKit at normal/minimum
+  sizes. It simulates Node setup alongside PostgreSQL query/navigation/cancellation;
+  no npm installation, generated script or real database executes in this fixture.
+- Initial desktop Clippy attempts failed during Tauri resource copying with
+  permission denied, including outside the sandbox. The headless check passed with
+  `TAURI_CONFIG='{"bundle":{"resources":[]}}'`, as used by native acceptance docs;
+  this skips resource copying and does not verify packaging or alter bundle config.
+  The initial browser run could not bind loopback inside the sandbox; it passed
+  with normal localhost/test-browser access. A missing type annotation in the new
+  lifecycle test was corrected before the final successful checks.
+- No installer/workflow, real Node installation/execution matrix, PostgreSQL server
+  fixture, OS vault or Mac GUI acceptance ran for this merge. Historical branch
+  evidence below does not qualify the combined native application. No main merge,
+  push or publication is part of this local integration.
+
 ## PostgreSQL reliability before Docker integration (2026-11-27)
 
 - Owner authorized reliability work first: unavailable/slow connections, cancellation,
@@ -446,3 +481,37 @@ The current request authorizes finishing the existing workspace/native connectio
 preserve explicit SQL consent, cancellation, truncation and uncertain-commit
 handling. No role/backup UI or unrelated work is authorized. Upstream remains unchanged;
 `feature/node-project-templates` stays at `3f81e1e`, awaiting manual acceptance/merge.
+
+## Node template branch handoff (historical, 2026-10-29)
+
+- Repository: `/Users/rioo/projects/fairway-xmp-personal`, personal fork
+  `RizzRioo06/fairway-xmp`; branch `feature/node-project-templates`.
+- Stage 5 follows checkpoint `c9e614c`. Use `git log -1` for the latest commit.
+- **Automatic Node Project Creation Stages 1–5 implementation and automated
+  verification are complete; real Mac acceptance remains partial.**
+
+Actual retained manual logs confirmed `my-react-vite` failed because port 5173
+was already occupied by the other Vite app. Revision 4 templates allow Vite
+available-port fallback. Native run metadata reports the emitted loopback URL;
+cards open that current address, label readiness unchecked, and retain stopped
+manual URL editing. API starters report actual socket ports, including port zero.
+Existing projects/configs are never rewritten. All six variants qualified with
+Node 22.23.4/npm 10.9.9, 24.20.0/npm 11.19.0 and 26.12.1/npm 11.20.0 on macOS arm64.
+Pinned dependency graphs and security/filesystem/process ownership rules remain.
+
+- Backend: `src-tauri/src/node_project_creation/`, `node_projects/local_url.rs`,
+  `node_projects/execution.rs`; assets: `src-tauri/templates/node-projects/`.
+- UI: `src/node-projects/`; wizard: `src/node-project-creation/`.
+- [Stage 5 evidence/limits](node-creation-stage5-verification.md),
+  [architecture/safety](node-project-creation.md),
+  [manual acceptance](node-creation-manual-testing.md).
+
+One install runs at a time. Uncertain partial stages remain; retry needs a fresh
+reviewed workspace. No automatic script execution, project migration or readiness
+claim was added. Windows/Linux native behavior, other architectures, signing,
+installer/updater replacement, power loss and remaining Mac GUI cases are unverified.
+No GUI automation or installed-app/personal-project mutation was performed.
+
+Next: user performs remaining isolated Mac acceptance and reports observations.
+Do not merge main, push upstream, start PostgreSQL integration or advance scope
+without a new request. Read [AGENTS.md](../AGENTS.md) first.

@@ -18,6 +18,7 @@ use tauri::{Emitter, Manager as _, State};
 use tauri_plugin_updater::UpdaterExt;
 
 mod node_project_commands;
+mod node_project_creation_commands;
 mod postgresql_commands;
 mod postgresql_explorer_commands;
 mod postgresql_managed_commands;
@@ -154,6 +155,11 @@ pub(crate) fn request_quit(app: &tauri::AppHandle) {
     let _ = app.emit("fairway-shutdown", ());
     app.state::<Arc<crate::postgresql::explorer::Explorer>>()
         .cancel_all();
+    let creation = app
+        .state::<Arc<crate::node_project_creation::NodeProjectCreation>>()
+        .inner()
+        .clone();
+    creation.cancel_installations_for_shutdown();
     let state = app.state::<Shared>().inner().clone();
     let nodes = app
         .state::<Arc<crate::node_projects::NodeProjects>>()
@@ -170,7 +176,8 @@ pub(crate) fn request_quit(app: &tauri::AppHandle) {
             waiting.wait_for_operation();
             crate::lifecycle::stop_components(
                 || {
-                    crate::lifecycle::stop_components(
+                    crate::lifecycle::stop_managed_work(
+                        || creation.stop_installations().map_err(|error| error.message),
                         || nodes.stop_all_runs().map_err(|error| error.message),
                         || postgres.stop_for_shutdown().map_err(|error| error.message),
                     )
@@ -948,6 +955,9 @@ async fn node_action(
             } else {
                 "bin/node"
             });
+        app.state::<Arc<crate::node_project_creation::NodeProjectCreation>>()
+            .ensure_install_runtime_unused(&node)
+            .map_err(|error| error.message)?;
         app.state::<Arc<crate::node_projects::NodeProjects>>()
             .ensure_runtime_unused(&node)
             .map_err(|error| error.message)?;
@@ -1112,10 +1122,16 @@ async fn install_update(
         .state::<Arc<crate::postgresql::Managed>>()
         .inner()
         .clone();
+    let creation = app
+        .state::<Arc<crate::node_project_creation::NodeProjectCreation>>()
+        .inner()
+        .clone();
+    creation.cancel_installations_for_shutdown();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::lifecycle::stop_components(
-            || nodes.stop_all_runs().map_err(|e| e.message),
-            || postgres.stop_for_shutdown().map_err(|e| e.message),
+        crate::lifecycle::stop_managed_work(
+            || creation.stop_installations().map_err(|error| error.message),
+            || nodes.stop_all_runs().map_err(|error| error.message),
+            || postgres.stop_for_shutdown().map_err(|error| error.message),
         )
     })
     .await
@@ -1360,6 +1376,7 @@ pub fn run() {
             let event_app = app.handle().clone();
             nodes.observe_runs(move |status| { let _ = event_app.emit("node-project-run-status", status); });
             app.manage(nodes);
+            app.manage(Arc::new(crate::node_project_creation::NodeProjectCreation::new(startup.layout.clone())));
             if let Some(layout) = &startup.layout { app.manage(crate::logs::LogDirectory::new(layout.data.join("logs"))); }
             app.manage(Arc::new(Mutex::new(startup)));
             app.manage(DesktopControl::default());
@@ -1444,6 +1461,18 @@ pub fn run() {
             read_logs,
             cli_integration,
             node_status,
+            node_project_creation_commands::node_project_creation_generate,
+            node_project_creation_commands::node_project_creation_recover,
+            node_project_creation_commands::node_project_creation_jobs,
+            node_project_creation_commands::node_project_creation_cancel,
+            node_project_creation_commands::node_project_install_start,
+            node_project_creation_commands::node_project_install_status,
+            node_project_creation_commands::node_project_install_logs,
+            node_project_creation_commands::node_project_install_cancel,
+            node_project_creation_commands::node_project_install_recover,
+            node_project_creation_commands::node_project_templates,
+            node_project_creation_commands::node_project_creation_plan,
+            node_project_creation_commands::node_project_creation_validate_plan,
             node_project_commands::node_projects_snapshot,
             node_project_commands::node_project_inspect,
             node_project_commands::node_project_prepare_runtime,
@@ -1490,6 +1519,8 @@ pub fn run() {
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => show_window(app),
         tauri::RunEvent::Exit => {
+            app.state::<Arc<crate::node_project_creation::NodeProjectCreation>>()
+                .disconnect_installations();
             app.state::<Arc<crate::node_projects::NodeProjects>>()
                 .disconnect_runs();
             app.state::<crate::terminal::Terminals>().close_all();

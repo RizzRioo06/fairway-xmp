@@ -24,6 +24,16 @@ pub(crate) fn stop_components(
     }
 }
 
+/// Quit and update must drain every owned workload, even if earlier cleanup fails.
+/// PHP controls remain separate; an update must not proceed after any error.
+pub(crate) fn stop_managed_work(
+    installations: impl FnOnce() -> Result<(), String>,
+    projects: impl FnOnce() -> Result<(), String>,
+    postgres: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    stop_components(|| stop_components(installations, projects), postgres)
+}
+
 #[derive(Default)]
 struct State {
     working: bool,
@@ -409,6 +419,48 @@ mod tests {
                     (false, true) => assert_eq!(result.unwrap_err(), "php"),
                     (true, true) => assert_eq!(result.unwrap_err(), "node\nphp"),
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn combined_shutdown_attempts_every_workload_and_preserves_all_errors() {
+        use std::cell::RefCell;
+        for failures in 0..16 {
+            let calls = RefCell::new(Vec::new());
+            let stop = |name: &'static str, bit: usize| {
+                calls.borrow_mut().push(name);
+                if failures & (1 << bit) != 0 {
+                    Err(name.to_string())
+                } else {
+                    Ok(())
+                }
+            };
+            let result = stop_components(
+                || {
+                    stop_managed_work(
+                        || stop("installations", 0),
+                        || stop("projects", 1),
+                        || stop("postgres", 2),
+                    )
+                },
+                || stop("php", 3),
+            );
+            assert_eq!(
+                *calls.borrow(),
+                ["installations", "projects", "postgres", "php"]
+            );
+            let expected: Vec<_> = calls
+                .borrow()
+                .iter()
+                .enumerate()
+                .filter(|(bit, _)| failures & (1 << bit) != 0)
+                .map(|(_, name)| *name)
+                .collect();
+            if expected.is_empty() {
+                assert!(result.is_ok());
+            } else {
+                assert_eq!(result.unwrap_err(), expected.join("\n"));
             }
         }
     }
