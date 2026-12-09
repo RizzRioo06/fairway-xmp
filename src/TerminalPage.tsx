@@ -10,7 +10,7 @@ import { terminalShortcut } from './terminal-shortcuts';
 import '@xterm/xterm/css/xterm.css';
 import './terminal.css';
 
-type Info = { shell: string; directory: string };
+type Info = { shell: string; directory: string; warning?: string | null };
 type Output = { data: number[]; exited: boolean; exitCode: number | null; error: string | null };
 type Status = 'starting' | 'running' | 'error';
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -239,9 +239,10 @@ function TerminalSession({ macos, active, focusInput, focusRequest, rememberHist
   useEffect(() => {
     const notice: SlotNotice = error ? { error: true, text: error }
       : resizeWarning && status === 'running' ? { error: false, warning: true, text: 'Terminal size could not be updated. Your commands are still running.', action: 'Retry resize' }
+      : info?.warning && status === 'running' ? { error: false, warning: true, text: info.warning }
       : null;
     reportNotice(tab.slot, notice);
-  }, [error, resizeWarning, status, tab.slot, reportNotice]);
+  }, [error, resizeWarning, info, status, tab.slot, reportNotice]);
   useEffect(() => () => reportNotice(tab.slot, null), [tab.slot, reportNotice]);
   useEffect(() => { historyPreference.current = rememberHistory; }, [rememberHistory]);
 

@@ -1,3 +1,4 @@
+import DataContext from './DataContext';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Code2, Database, Eye, FolderOpen, Link2, LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { invoke, listen } from '../bridge';
@@ -402,6 +403,7 @@ export default function DataBrowser({ ready, busy: appBusy, start, open, onPostg
         </aside>
       }>{toggle =>
         <section className="db-detail" aria-label="Database workspace">
+          <DataContext items={[{ label: 'Source', value: sqlite ? 'SQLite file' : 'Local MySQL' }, { label: sqlite ? 'File' : 'Database', value: sqlite ? fileName(database) : database }, { label: 'Table / view', value: table || 'No table selected' }]} />
           <div className="db-detail-heading"><div className="db-detail-title">{toggle}<h2>{table || (sqlite ? fileName(database) : database)}</h2></div><div className="db-detail-controls">{table && <>{pane === 'rows' && <button className="secondary" disabled={blocked || !writable} onClick={() => begin('insert')}><Plus size={14} />Insert row</button>}<ActionMenu label="Table actions" disabled={blocked} actions={[
             ...(!sqlite ? [{ label: 'Export table SQL', onSelect: () => void exportSql(table) }] : []),
             { label: 'Rename table', disabled: !writable, onSelect: () => begin('rename_table') },

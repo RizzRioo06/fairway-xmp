@@ -148,27 +148,18 @@ pub fn run(e: Envelope, cancel: Arc<AtomicBool>) -> Result<Output> {
         };
         let _ = child.wait();
     }
-    let (read, b) = output
-        .join()
-        .map_err(|_| fail(Code::Unavailable, "Query output unavailable"))?;
-    let failure = || {
-        let mut e = fail(
-            if memory_limited {
-                Code::ResultLimit
-            } else if cancel.load(Ordering::SeqCst) {
-                Code::Cancelled
-            } else {
-                Code::TimedOut
-            },
-            "Query worker ended without a verified outcome",
-        );
-        if writing {
-            e.outcome = Outcome::Unknown;
-        }
-        e
+    let timed_out = Instant::now() >= deadline;
+    let failure = |limited| {
+        super::worker_failure(
+            writing,
+            memory_limited || limited,
+            cancel.load(Ordering::SeqCst),
+            timed_out,
+        )
     };
+    let (read, b) = output.join().map_err(|_| failure(false))?;
     if status.is_none_or(|s| !s.success()) || read.is_err() || b.len() > 2 * 1024 * 1024 {
-        return Err(failure());
+        return Err(failure(b.len() > 2 * 1024 * 1024));
     }
-    serde_json::from_slice::<Result<Output>>(&b).map_err(|_| failure())?
+    serde_json::from_slice::<Result<Output>>(&b).map_err(|_| failure(false))?
 }

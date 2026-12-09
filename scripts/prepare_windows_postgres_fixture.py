@@ -36,7 +36,9 @@ def extract_verified(archive, destination, expected=SHA256):
         names = set()
         selected = []
         for entry in entries:
-            parts = entry.filename.rstrip('/').split('/')
+            # ZipInfo.filename is normalized on Windows and truncates NULs.
+            # Validate the original ZIP name, before either transformation.
+            parts = entry.orig_filename.rstrip('/').split('/')
             mode = entry.external_attr >> 16
             if (not parts or any(not part or part in ('.', '..') or
                     re.search(r'[\\:<>"|?*\x00-\x1f]', part) or part.endswith((' ', '.')) or

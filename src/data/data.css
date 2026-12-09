@@ -125,3 +125,10 @@
 
 .db-row-value-content pre.db-full-large { max-height: 20rem; overflow: auto; white-space: pre; overflow-wrap: normal; }
 .db-integrated-tabs{margin-bottom:18px;flex-wrap:wrap}
+
+/* Keep the active target beside table/query tools across all three engines. */
+.db-target-context{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:10px 20px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--border);border-radius:7px;background:#f4f8f5;box-shadow:0 2px 0 #fff}
+.db-target-context>div{flex:1 1 130px;min-width:0}
+.db-target-context dt{font-size:10px;line-height:1.6;color:#65796c;margin:0 0 3px}
+.db-target-context dd{font-size:11px;line-height:1.7;font-weight:600;color:#294735;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:700px){.db-target-context{gap:8px 12px;padding:10px}.db-target-context>div{flex-basis:110px}}

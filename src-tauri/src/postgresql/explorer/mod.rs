@@ -40,6 +40,27 @@ pub struct Explorer {
     jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
     pending_cancels: Mutex<HashMap<String, std::time::Instant>>,
 }
+#[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64"), test))]
+fn worker_failure(writing: bool, limited: bool, cancelled: bool, timed_out: bool) -> Error {
+    let mut error = fail(
+        if limited {
+            Code::ResultLimit
+        } else if cancelled {
+            Code::Cancelled
+        } else if timed_out {
+            Code::TimedOut
+        } else {
+            Code::ConnectionFailed
+        },
+        "Query worker ended without a verified outcome",
+    );
+    error.outcome = if writing {
+        Outcome::Unknown
+    } else {
+        Outcome::NotCommitted
+    };
+    error
+}
 fn id(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }

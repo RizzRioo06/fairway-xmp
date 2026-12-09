@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 spec = importlib.util.spec_from_file_location('pg_fixture', Path(__file__).resolve().parents[1] / 'scripts/prepare_windows_postgres_fixture.py')
@@ -19,7 +20,11 @@ class WindowsPostgresFixtureTests(unittest.TestCase):
             bundle.writestr('pgsql/share/postgres.bki', b'catalog')
             bundle.writestr('pgsql/pgAdmin 4/unused', b'not staged')
             for name in extra:
-                bundle.writestr(name, b'bad')
+                # ZipInfo's constructor replaces backslashes on Windows. Write
+                # the actual malformed name so this fixture is host-independent.
+                entry = zipfile.ZipInfo('placeholder')
+                entry.filename = entry.orig_filename = name
+                bundle.writestr(entry, b'bad')
         return archive, hashlib.sha256(archive.read_bytes()).hexdigest()
 
     def test_verified_tools_only_and_no_overwrite(self):
@@ -44,13 +49,25 @@ class WindowsPostgresFixtureTests(unittest.TestCase):
 
     def test_unsafe_and_duplicate_names_before_creation(self):
         for name in ('../escape', '/absolute', 'pgsql/bin/C:bad', 'pgsql/bin/CON.dll',
-                     'pgsql/bin/POSTGRES.exe', 'pgsql/bin/back\\slash', 'pgsql/bin/trailing.'):
+                     'pgsql/bin/POSTGRES.exe', 'pgsql/bin/back\\slash', 'pgsql/bin/trailing.', 'pgsql/bin/hidden\0suffix'):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder).resolve()
                 archive, digest = self.archive(root, (name,))
                 with self.assertRaises(ValueError):
                     module.extract_verified(archive, root / 'tools', digest)
                 self.assertFalse((root / 'tools').exists())
+
+    def test_original_names_are_validated_even_when_zipinfo_normalizes_them(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            archive, digest = self.archive(root)
+            entry = zipfile.ZipInfo('pgsql/bin/normalized')
+            entry.orig_filename = 'pgsql/bin/back\\slash'
+            with mock.patch.object(module.zipfile, 'ZipFile') as opened:
+                opened.return_value.__enter__.return_value.infolist.return_value = [entry]
+                with self.assertRaisesRegex(ValueError, 'Unsafe'):
+                    module.extract_verified(archive, root / 'tools', digest)
+            self.assertFalse((root / 'tools').exists())
 
     def test_archive_symlink_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

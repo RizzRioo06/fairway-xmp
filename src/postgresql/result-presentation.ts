@@ -16,3 +16,12 @@ export function resultOutcome(output: Pick<PgOutput, 'outcome'>): string {
     case 'notCommitted': return 'Transaction not committed';
   }
 }
+export function pageSummary(offset: number, count: number, hasMore: boolean | null): string {
+  return count ? `Rows ${offset + 1}–${offset + count}${hasMore ? ' · More rows available' : hasMore === false ? ' · End of results' : ''}` : offset ? 'No rows on this page' : 'No matching rows';
+}
+/** Ordered field entries preserve duplicate SQL column labels and exact text. */
+export function rowJson(output: PgOutput, rowIndex: number): string {
+  const row = output.rows[rowIndex];
+  if (!row || row.length !== output.columns.length) throw new Error('Row is no longer available. Refresh the result and try again.');
+  return JSON.stringify(output.columns.map((column, index) => ({ column: column.name, value: row[index] })), null, 2);
+}

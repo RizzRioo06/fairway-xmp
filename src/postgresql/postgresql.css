@@ -64,3 +64,29 @@
 .pg-editor-results{margin-top:22px;padding-top:16px;border-top:1px solid #d9e4dc;min-width:0}
 .pg-editor-results>h3{font-size:13px;color:#2e4c3b;margin:0 0 12px}
 @media(max-width:700px){.pg-page .pg-editor>textarea{min-height:190px;padding:12px;font-size:12px}.pg-editor-toolbar>label{flex:1 1 200px}.pg-editor-toolbar>.primary{flex:1 1 100px}}
+
+/* Saved status is a snapshot; keep disconnected and failed states distinct. */
+.pg-saved-description .pg-status-saved{color:#586b60;background:#edf1ee}
+.pg-saved-description .pg-status-failed{color:#85472c;background:#fff0e7}
+.pg-saved-description .pg-status-pending{color:#625320;background:#faf2d9}
+.pg-saved-row:has(.pg-status-saved){border-color:var(--border)}
+.pg-saved-row:has(.pg-status-failed){border-color:#dfbca9}
+.pg-saved-failure{font-size:11px;line-height:1.7;color:#85472c;margin:7px 0 0;white-space:normal;overflow-wrap:anywhere}
+.pg-page .pg-density{margin:0 0 10px}
+.pg-data-grid thead th:not(.pg-row-number){min-width:130px;max-width:348px;border-right:1px solid #d6e1da}
+.pg-data-grid thead th>span{display:block;max-width:320px;white-space:normal;overflow-wrap:anywhere}
+.pg-data-grid tbody td{border-right:1px solid #e3eae6}
+.pg-compact .pg-data-grid tbody :is(td,.pg-row-number){padding-top:4px;padding-bottom:4px}
+.pg-table-caption{text-align:left;padding:9px 12px;background:#f7faf8;font:10px/1.7 system-ui,sans-serif;color:#526b5b;caption-side:bottom}
+.pg-grid-scroll:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+.pg-page .pg-copy-action{display:inline-flex;flex-direction:column;align-items:flex-start;gap:5px;white-space:normal;max-width:260px}
+.pg-copy-action>button{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:10px}
+.pg-copy-action>span{font:10px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+.pg-copy-error{color:#9b4f38}.pg-copy-success{color:#28714f}
+.pg-data-grid .pg-row-copy{min-width:145px;vertical-align:middle}
+.pg-data-grid .pg-row-actions-heading{min-width:145px}
+.pg-result .modal-form-body .pg-actions{margin:12px 0;align-items:flex-start}
+.pg-result .modal-form-body textarea{display:block;box-sizing:border-box;width:100%;margin-top:12px;font:12px/1.8 ui-monospace,monospace;resize:vertical}
+.pg-editor-toolbar>.secondary{min-height:36px}
+.pg-page .pg-empty{padding:32px 18px}

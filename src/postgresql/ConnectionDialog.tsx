@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Dialog from '../data/Dialog';
-import { needsClientRuntime, clientRuntimeExplanation } from './runtime-guidance';
+import { needsClientRuntime, clientRuntimeExplanation, connectionGuidance } from './runtime-guidance';
 import { credentialStoreName } from './credential-store';
 import type { ConnectRequest, Connection, Problem } from './workspace-model';
 import type { Profile, SaveProfile } from './profiles';
@@ -43,7 +43,7 @@ export default function ConnectionDialog({ managed, platform, initial, profile, 
     const request: ConnectRequest = keepingPassword && profile && !saving ? { confirmed: true, database: db, target: { kind: 'saved', profile } } : { confirmed: true, database: db, target };
     void onConnect(request, metadata, editing);
   }}>
-    {error && <div className="pg-error" role="alert"><strong>{runtimeMissing ? 'Prepare PostgreSQL connection tools' : editing ? 'Connection could not be saved' : 'Could not connect'}</strong><p>{runtimeMissing ? clientRuntimeExplanation : error.text}</p><p>{runtimeMissing ? 'Keep these connection details. Prepare the tools below, then connect again.' : 'Your connection details are kept here. Update them and retry.'}</p>{(runtimeMissing || runtimeRecovery) && <button type="button" className="primary" disabled={busy} onClick={() => { setRuntimeRecovery(true); void onPrepareRuntime().then(ok => { if (ok) setRuntimeRecovery(false); }); }}>Prepare connection tools</button>}</div>}
+    {error && <div className="pg-error" role="alert"><strong>{runtimeMissing ? 'Prepare PostgreSQL connection tools' : editing ? 'Connection could not be saved' : connectionGuidance(error).title}</strong><p>{runtimeMissing ? clientRuntimeExplanation : error.text}</p><p>{runtimeMissing ? 'Keep these connection details. Prepare the tools below, then connect again.' : connectionGuidance(error).hint}</p>{(runtimeMissing || runtimeRecovery) && <button type="button" className="primary" disabled={busy} onClick={() => { setRuntimeRecovery(true); void onPrepareRuntime().then(ok => { if (ok) setRuntimeRecovery(false); }); }}>Prepare connection tools</button>}</div>}
     {!profile && <label>Connection source<select aria-label="Connection source" value={kind} onChange={e => {
       const next = e.target.value as 'managed' | 'external'; setKind(next); setConsent(false);
       try { localStorage.setItem('fairway.pg.lastSource', next); } catch { /* Preference storage is optional. */ }

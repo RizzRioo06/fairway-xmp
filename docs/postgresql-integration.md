@@ -367,16 +367,74 @@ storage. Linux uses descriptor-relative Unix ownership/mode/link checks. Cleanup
 failures remain reported and are retried before the next save/removal. Listing
 profiles does not access the password vault. No renderer secret storage or plaintext fallback
 is used. The last selected connection source is an optional nonsecret UI preference.
+The renderer also keeps bounded optional navigation metadata for the last 32 server/
+user identities: database, schema and table names only. It stores no passwords,
+session IDs, SQL, result rows or filter values. On an explicit connection it first
+authenticates against the configured database, then reuses the native session to
+reopen the last accessible database and fetch the schema/table rows again. Nothing
+connects automatically on app launch and modifying SQL is never replayed. Missing
+objects fall back to selection controls; a failed remembered-database connection
+keeps the configured connection available. Unavailable local storage disables this
+optional restoration without blocking browsing.
 
 The managed-service controls are collapsed by default. Saved connections show
-connection progress/status, and tables/views can be searched by name. The tab
+Saved / Not connected, Connecting, Connected or Connection needs attention status,
+and tables/views can be searched by name. Open workspace reuses an authenticated
+session rather than opening a duplicate. Status reflects the last request rather
+than continuous server monitoring. Connection errors offer specific guidance for
+missing tools, structured authentication/database/permission errors, expired
+sessions and timeouts. Generic native connection failures explain both server and
+credential checks without claiming an unproven cause. The tab
 explains database/schema/table selection and read-only row browsing. Tables use
 sticky name/type headers, numbered rows, zebra/hover/focus shading, distinct
 NULL/empty badges and an optional text-wrap control. Long Unicode previews are
 shortened for scanning; opening a cell shows the exact original returned value.
 Friendly filter labels map to the existing native operators without changing SQL.
-Pagination displays actual result row ranges and its 50-row page size. Existing
+Pagination displays actual row ranges, end/more indicators and the applied page
+size (25, 50 or 100; default 50). Apply view commits the selected page size/sort/
+filter together; Clear sort & filter resets the view. Failed page requests never
+advance the displayed page offset. Grids add bounded column headings, column
+dividers and a compact-row option. Existing
 SQL consent, cancellation and uncertain-outcome handling remain in place.
+
+The table workspace shows the active connection, server, database, schema and
+table/view beside its tools. **Refresh rows** repeats the current applied page,
+sort and filter. Each returned row can be copied as JSON; opening a cell also
+offers **Copy cell** and **Copy row JSON**. Cell copy preserves exact text (SQL
+NULL copies as JSON `null`); row JSON is an ordered array of column/value entries
+to retain duplicate SQL column labels and distinguish NULL from an empty string
+or the literal text `null`. Clipboard errors offer manual-copy guidance.
+
+In the PostgreSQL editor, Ctrl/Cmd+Enter runs the complete text only in read-only
+mode. It does not run modifying mode or bypass its explicit consent dialog. Busy,
+composition/repeat and 64 KiB guards still apply. Running/cancelling state and a
+nearby Cancel action retain the native outcome semantics.
+
+### Reliability and uncertain outcomes
+
+Native query workers remain bounded to 20 seconds, with the existing statement
+and connection deadlines inside that boundary. A separate 30-second renderer
+reply deadline prevents indefinite loading if the bridge loses its response.
+It requests cancellation but does not establish rollback. Late replies are ignored
+after that deadline or after disconnect; no statement is automatically replayed.
+Cancelling a pending session/credential reply releases UI controls while any late
+session is closed. Failed cleanup stays visible for an explicit Disconnect retry.
+
+Credential-based retries release matching failed descriptors before opening a
+replacement; successful replacement also releases duplicate descriptors for the
+same source/profile/database. Session-based database switching preserves its
+credential source. Cleanup failures are reported rather than silently accumulating
+credentials or sessions. Late cancellation delivery failures cannot replace newer
+results or a verified commit.
+
+An unknown modifying-SQL outcome creates a separate server/database warning that
+survives navigation, reads and reconnects for this workspace lifetime. New modifying
+SQL is blocked until **I have checked the database outcome** is selected. Read-only
+inspection stays available. This acknowledgement is the operator's confirmation;
+Fairway cannot determine the missing outcome automatically. The warning is in memory,
+not a durable audit journal, and is not retained after quitting/reloading the app.
+Untyped write IPC errors and unverified worker exits are treated conservatively.
+Verified committed results racing cancellation retain their committed outcome.
 
 Terminal verification uses disposable directories, an injected memory vault and
 injected Windows/libsecret API tables; it does not access real OS credentials or

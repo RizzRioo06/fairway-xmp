@@ -1,5 +1,114 @@
 # AI handoff
 
+## PostgreSQL reliability before Docker integration (2026-11-27)
+
+- Owner authorized reliability work first: unavailable/slow connections, cancellation,
+  retry, uncertain writes and cleanup. Compose integration, installer/CI builds and
+  UI/E2E runs remain out of scope. Existing uncommitted UI/terminal/CI fixes preserved.
+- A 30-second renderer query-reply deadline sits above the native 20-second worker
+  ceiling. Lost replies release loading, request cancellation and retain unknown
+  write outcomes. Late replies cannot replace newer results; no SQL is auto-replayed.
+- Cancelling a pending descriptor/vault reply releases the UI; a late descriptor is
+  closed before any catalog request. Failed cleanup remains visible for Disconnect.
+  Disconnect releases the UI even if the old query reply is lost. Cancellation
+  delivery errors are scoped to the current job and cannot overwrite newer state.
+- Failed descriptors are retired before credential-based retry, and successful
+  replacements release duplicate descriptors for the same source/profile/database.
+  Failed cleanup blocks further replacement rather than exhausting native slots.
+  Passwords are cleared even when cleanup fails before a new open request.
+- Unknown modifying-SQL outcomes retain a per-workspace warning identifying the
+  server/database across navigation, reads and reconnects. Further modifying SQL is
+  blocked until the operator explicitly confirms checking the database outcome.
+  Reads remain available for verification; no SQL/results/passwords are persisted.
+- Native Mac/Windows worker failures now distinguish premature failure, true timeout,
+  cancellation and result limits; all unverified write outcomes remain unknown.
+  Renderer access reflects SQLSTATE class 08 failures; missing schema/table errors
+  offer refresh/reselection guidance. Windows native execution remains unverified.
+- Verification: all 70 TS tests, frontend production build, seven focused Rust tests,
+  strict headless all-target Clippy and formatting/whitespace checks passed. The
+  existing opt-in native Stage 3 fixture passed against the reviewed project-local
+  payload using a new scratch cluster/memory vault. Its initial sandbox socket denial
+  was rerun with local socket/process access; no personal database/Docker/vault or
+  installed application was touched. No UI/E2E, installer or workflow build ran.
+
+## Browse Data daily actions and target context (2026-11-27)
+
+- Owner requested table refresh/copy actions, clear active context, read-only SQL
+  shortcuts and consistent Browse Data UI. They explicitly chose to leave the
+  menu bar/tray menu unchanged. Do not start an installer build or workflow yet.
+- Shared target strip identifies MySQL database/table, SQLite file/table and
+  PostgreSQL connection/server/database/schema/table within the table workspace.
+  Long labels are bounded with full-text titles and narrow layouts wrap.
+- PostgreSQL adds Refresh rows using the applied page/sort/filter, row JSON copy
+  and full-value cell/row copy. Row JSON uses ordered column/value entries so
+  duplicate query labels, exact bigint text, NULL, empty strings and Unicode survive.
+  Clipboard denial is reported with manual-copy guidance; values are not logged.
+- Ctrl/Cmd+Enter runs PostgreSQL read-only SQL only, respecting busy state, size,
+  composition and repeated-key guards. Modifying mode retains explicit confirmation.
+  Editor shows running/cancelling labels and a nearby Cancel. Existing MySQL/SQLite
+  refresh/copy/query behavior is preserved.
+- Frontend production build, all 59 TS tests, final TypeScript and whitespace checks
+  passed. No UI/E2E, native database, real clipboard or installer check ran.
+  Visual/clipboard acceptance remains for the owner. Changes are local on
+  `feature/postgresql-windows`; the menu remains unchanged.
+
+## Windows archive fixture portability repair (2026-11-27)
+
+- Owner explicitly requested local improvements before a single later installer
+  build. Do not dispatch another workflow or installer build for this repair.
+- Read failed run `45983331472` on `c1aa7dd`: it stopped in Python script tests,
+  before native PostgreSQL staging, compilation checks or installer packaging.
+  The malformed backslash ZIP fixture was normalized by Python on Windows, so
+  the test expected rejection of an archive that its writer had already changed.
+- Fixture construction now preserves raw names on every host. The staging
+  validator checks `ZipInfo.orig_filename`, preventing Windows slash normalization
+  and NUL truncation from hiding unsafe names. Added raw/normalized-name coverage
+  and an embedded-NUL archive case; existing pins/version guards are unchanged.
+- Eight focused Windows PostgreSQL archive tests and all 116 Python regressions
+  passed locally, along with whitespace checks. This Mac check is not
+  native Windows execution; no successful Windows installer is claimed.
+
+## Terminal recovery after failed Zsh import (2026-11-27)
+
+- Owner's Mac screenshot showed terminal startup blocked by shell-environment
+  discovery. No personal Zsh files or installed app were read/executed/modified
+  to diagnose their particular startup failure.
+- The terminal alone now falls back to inherited process tool settings when the
+  bounded Zsh import fails. The PTY still uses Fairway's controlled prompt/history,
+  PHP/Composer ordering and owned process cleanup. A persistent nonfatal warning
+  explains that custom Node/SDK exports may be missing and advises a terminal
+  restart after fixing startup files. Raw discovery output is never surfaced.
+- Strict discovery and failed-import Node store mutation restrictions are unchanged.
+  Windows shell setup is unchanged apart from the optional warning response field.
+- A real headless Mac PTY fixture covers nonzero startup and missing environment
+  framing, usable shell commands, private diagnostics and unchanged fixture Zsh
+  files. All 15 terminal regressions, strict headless all-target Clippy and frontend
+  production build passed. No UI/E2E or installed-app acceptance ran. Local source
+  changes are not included in the earlier Windows build or installed Mac app.
+
+## PostgreSQL reconnect and browse clarity (2026-11-27)
+
+- Owner requested all four follow-ups: clear connection state/retry, workspace
+  restoration, readable tables and actionable errors. Changes are local on
+  `feature/postgresql-windows`; the already-running Windows installer uses its
+  earlier commit and does not include these changes.
+- Saved cards distinguish saved/disconnected, connecting, authenticated and failed
+  states. Open workspace reuses a session; states describe the last request, not
+  live monitoring. Error guidance preserves native messages and outcome warnings;
+  generic connection errors do not guess stopped-server versus bad credentials.
+- Optional bounded renderer preferences retain only database/schema/table per
+  server/user. Explicit reconnect authenticates first, reuses native credentials
+  for database restoration and fetches fresh rows. No automatic launch connection,
+  persisted SQL/rows/passwords or modifying-query replay. Stale objects fall back
+  gracefully, and failed database restoration keeps the configured session.
+- Table controls add 25/50/100-row pages, clear-sort/filter, applied-page summaries,
+  column dividers/bounded headings and compact rows. NULL/empty/full-value handling
+  and read-only/write-consent contracts are preserved.
+- Frontend production build, all 56 TS tests, final TypeScript and whitespace
+  checks passed. Regression cases include stale objects, rejected database restore,
+  unavailable preferences and late descriptors after disconnect/disposal.
+  No UI/E2E, native vault, personal database or installed-app operation ran.
+
 ## Windows fixture toolchain repair (2026-11-27)
 
 - Windows-only run `45981799173` failed before native fixture execution: the

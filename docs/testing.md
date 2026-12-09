@@ -37,6 +37,19 @@ Database engine upgrade fixtures and installed-lifecycle baselines remain automa
 
 ## Browser and native bridge
 
+For Mac terminal startup recovery, run the headless native fixture:
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features terminal --locked --lib terminal::tests
+```
+
+It creates only disposable homes/profiles and PTYs. Failed Zsh environment imports
+now allow a controlled terminal with inherited tool settings and a visible warning;
+custom shell exports may be unavailable until startup files are fixed and the
+terminal is restarted. The strict loader used by Node management still reports
+discovery failure and does not claim an unknown store. These tests do not establish
+graphical warning layout or acceptance of an installed package.
+
 `node-tools.spec.ts` covers desktop Install/Install & use, explicit selection, failed activation/retry, read-only stores, activation handover, confirmed active-version uninstall, and cancellable downloads across navigation in Chromium/WebKit at normal/minimum sizes. Native selection regression tests verify rollback of existing and absent defaults, failed fnm selection, and process-tree cancellation.
 
 Node/fnm checks are noninteractive and use isolated stores. Policy tests cover external-manager detection after Fairway launchers, shell-exported custom storage, ownership-bound mutations, read-only listing and activation handover without invoking fnm. On macOS run `cargo run --manifest-path src-tauri/Cargo.toml --example node_tools_smoke --no-default-features --features terminal --locked -- /path/to/fresh-fnm-check`; on Windows use `node_tools_windows_smoke`. The examples install Node into scratch storage, test version selection and native startup scripts, and preserve personal profiles/installations. Mac/Windows candidate jobs run the appropriate example after staging fnm.
@@ -159,6 +172,32 @@ Use its headless native check for real database evidence and its isolated launch
 commands for operator Mac GUI acceptance. `dev:ui` remains simulated throughout.
 
 ## PostgreSQL saved connections
+
+### Reliability checks
+
+The workspace unit fixtures cover lost query replies with a shortened injected
+deadline, slow/cancelled descriptor opens, late cancellation failure, retries beyond
+the session limit, failed cleanup and unknown write outcomes across reconnects.
+They simulate bridge responses and never use real account credentials or databases.
+The opt-in [native Stage 3 fixture](postgresql-stage3-verification.md#reproduction)
+adds real stalled-loopback, statement-timeout, cancel, disconnect and owner-loss
+evidence in a disposable cluster with an in-memory vault. Mac results do not
+establish Windows worker/Job Object behavior.
+
+Operator checklist for an isolated test profile:
+
+- Run `SELECT pg_sleep(30)` in read-only mode; check timeout ends loading, then
+  run `SELECT 1` to verify explicit recovery.
+- Run the sleep again, cancel once, wait for its outcome, then run `SELECT 1`.
+- Disconnect during a read, reconnect the saved profile and confirm late data does
+  not replace the restored table or new query result.
+- Use a separate test connection with an incorrect password/unused port; check
+  details remain editable and correcting them allows retry without accumulating
+  duplicate open connections.
+
+Unknown-write/commit races are covered in controlled fixtures. Do not deliberately
+interrupt modifying SQL against real project data for acceptance. Visual warning
+layout and actual OS dialogs still require operator testing; no UI/E2E is implied.
 
 Terminal-only profile regression tests use disposable metadata directories and an
 injected memory credential vault; they never access the user's real Keychain:

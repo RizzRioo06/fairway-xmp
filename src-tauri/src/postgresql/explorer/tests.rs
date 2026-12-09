@@ -1,5 +1,21 @@
 use super::*;
 #[test]
+fn worker_failures_distinguish_crashes_from_deadlines_and_keep_write_uncertainty() {
+    for (limited, cancelled, timed_out, expected) in [
+        (false, false, false, Code::ConnectionFailed),
+        (false, false, true, Code::TimedOut),
+        (false, true, false, Code::Cancelled),
+        (true, false, false, Code::ResultLimit),
+    ] {
+        let read = worker_failure(false, limited, cancelled, timed_out);
+        assert_eq!(read.code, expected);
+        assert_eq!(read.outcome, Outcome::NotCommitted);
+        let write = worker_failure(true, limited, cancelled, timed_out);
+        assert_eq!(write.code, expected);
+        assert_eq!(write.outcome, Outcome::Unknown);
+    }
+}
+#[test]
 fn identifiers_values_and_page_limits_have_separate_boundaries() {
     assert_eq!(
         sql::identifier("a\"; DROP TABLE x;--").unwrap(),

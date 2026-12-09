@@ -1,5 +1,12 @@
 # Desktop data browser
 
+The table workspace includes a common target strip showing the active engine,
+database/file and table. PostgreSQL additionally shows connection/server/schema.
+It stays beside the table/query tools, wraps on narrow windows and exposes long
+names through their titles. MySQL/SQLite retain their existing row-refresh and
+row-viewer copy controls. PostgreSQL adds row refresh and cell/ordered-row JSON
+copy; see [PostgreSQL contracts](postgresql-integration.md#saved-connections).
+
 **Data browser** is available in the macOS and Windows desktop panels alongside phpMyAdmin. Open it through **Browse Data** in the sidebar. The existing Linux terminal edition does not include the desktop data browser.
 
 ## Reading a row

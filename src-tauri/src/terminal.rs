@@ -84,6 +84,7 @@ struct OutputState {
 pub struct TerminalInfo {
     shell: &'static str,
     directory: String,
+    warning: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -357,14 +358,26 @@ pub fn open_external(directory: &std::path::Path) -> Result<()> {
     }
 }
 
-fn shell(layout: &Layout, request: &StartRequest) -> Result<CommandBuilder> {
+fn shell(
+    layout: &Layout,
+    request: &StartRequest,
+) -> Result<(CommandBuilder, Option<&'static str>)> {
     if !layout.php_exe("php")?.is_file() || !layout.runtime.join("composer.phar").is_file() {
         return Err(
             "Runtime files are missing. Reinstall Fairway XMP to restore PHP and Composer.".into(),
         );
     }
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(target_os = "macos")]
+    let (environment, warning) = match crate::shell_environment::load(layout) {
+        Ok(environment) => (environment, None),
+        // Environment discovery is optional for terminal availability. Keep the
+        // strict loader for Node management; do not claim a failed import worked.
+        Err(_) => (std::env::vars_os().collect(), Some("Terminal opened without importing your Zsh startup settings. Bundled PHP and Composer are available; custom Node/SDK tools may be missing. Check your Zsh startup files in your system terminal, then restart this terminal to retry.")),
+    };
+    #[cfg(windows)]
     let environment = crate::shell_environment::load(layout)?;
+    #[cfg(not(target_os = "macos"))]
+    let warning = None;
     #[cfg(not(any(target_os = "macos", windows)))]
     let environment: Vec<_> = std::env::vars_os().collect();
     #[cfg(target_os = "macos")]
@@ -444,7 +457,7 @@ fn shell(layout: &Layout, request: &StartRequest) -> Result<CommandBuilder> {
         command.env("HOME", &layout.home);
     }
     command.cwd(directory(layout, request.folder.as_deref())?);
-    Ok(command)
+    Ok((command, warning))
 }
 
 impl Terminals {
@@ -459,7 +472,7 @@ impl Terminals {
         }
         let dimensions = size(request.cols, request.rows)?;
         let starting_directory = directory(layout, request.folder.as_deref())?;
-        let command = shell(layout, &request)?;
+        let (command, warning) = shell(layout, &request)?;
         let mut workspace = self.0.lock().map_err(|_| "Terminal is unavailable.")?;
         // A renderer reload replaces its old workspace. Tabs share an owner;
         // stale per-session requests can never close a replacement tab.
@@ -550,6 +563,7 @@ impl Terminals {
                 "sh"
             },
             directory: starting_directory.to_string_lossy().into(),
+            warning,
         })
     }
 
@@ -1464,6 +1478,41 @@ mod tests {
             .unwrap();
         fixture.until("paths", "terminal-bin/php");
         assert!(!fixture.layout.home.join(".zshrc").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn failed_shell_import_opens_a_working_controlled_terminal_with_a_safe_warning() {
+        for startup in [
+            "print PRIVATE_STARTUP_DIAGNOSTIC >&2\nexit 7\n",
+            "exec /usr/bin/true\n",
+        ] {
+            let fixture = Fixture::new();
+            let profile = fixture.layout.home.join(".zshrc");
+            fs::write(&profile, startup).unwrap();
+            // Other consumers still require successful discovery, rather than
+            // adopting or mutating a Node store using incomplete information.
+            assert!(crate::shell_environment::load(&fixture.layout).is_err());
+            let info = fixture
+                .terminals
+                .start(&fixture.layout, Fixture::request("fallback"))
+                .unwrap();
+            let warning = info.warning.unwrap();
+            assert!(warning.contains("without importing"));
+            assert!(!warning.contains("PRIVATE_STARTUP_DIAGNOSTIC"));
+            fixture
+                .terminals
+                .write(
+                    "fallback",
+                    "command -v php; command -v composer; printf '%s%s\\n' FALLBACK_ READY\r",
+                )
+                .unwrap();
+            let text = fixture.until("fallback", "FALLBACK_READY");
+            assert!(text.contains("terminal-bin/php"));
+            assert!(text.contains("terminal-bin/composer"));
+            assert!(!text.contains("PRIVATE_STARTUP_DIAGNOSTIC"));
+            assert_eq!(fs::read_to_string(&profile).unwrap(), startup);
+        }
     }
 
     #[cfg(target_os = "macos")]
