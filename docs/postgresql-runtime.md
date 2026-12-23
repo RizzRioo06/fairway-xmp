@@ -31,7 +31,9 @@ jobs and `make install DESTDIR=<owned stage>` with a virtual `/fairway-postgresq
 prefix. It never uses sudo or writes that virtual prefix globally. ICU, readline,
 compression libraries, GSSAPI, LDAP and XML/XSLT are disabled. TLS is absent in
 this minimal runtime; Stage 2 permits only explicit loopback SCRAM connections.
-This runtime is not qualified for remote connections, extensions or backups.
+See [backup and restore](backup-and-restore.md#postgresql) for the manual
+logical recovery procedure. Remote connections and arbitrary extensions remain
+outside this runtime's qualification.
 
 The payload contains nine fixed native tools, libpq/server modules, catalog and
 timezone resources. Developer pgxs rules/static libraries are omitted. Dependencies

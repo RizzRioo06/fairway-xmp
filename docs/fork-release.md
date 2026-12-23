@@ -4,11 +4,9 @@ Target: `RizzRioo06/fairway-xmp`, candidate version **0.2.0-rc.1**.
 For friends using Mac/Windows without paid Apple membership, use the separate
 [free sharing build](free-sharing.md). Its ad-hoc Mac packages and unsigned Windows
 installers are manual-update development artifacts, not this notarized candidate.
-Prepared on `feature/postgresql-integration`; the owner authorized committing,
-merging and pushing this work to the personal fork's `main` on 2026-11-25.
-No release has been built,
-signed, notarized or published by this work. The owner confirmed that release
-credentials are not configured. Teacher upstream remains unchanged.
+This guide describes the combined `feature/node-postgresql-integration` source.
+The older PostgreSQL release preparation predates the combined branch. The
+combined source has no signed candidate or publication recorded here.
 
 ## Implemented features
 
@@ -16,19 +14,21 @@ credentials are not configured. Teacher upstream remains unchanged.
   MySQL/SQLite browsing, backups, terminal and optional fnm/Node management.
 - Existing macOS Node Projects workspace: explicit project registration, selected
   Node/npm runtime and script, owned start/stop, bounded logs and local URLs.
-  The separate `feature/node-project-templates` branch is **not** included.
+  The combined branch includes six local templates, reviewed file generation,
+  lockfile-based dependency installation and recovery.
 - PostgreSQL workspace on macOS arm64: managed status and explicit lifecycle
   actions, external loopback sessions, database/schema/table/view browsing,
   columns/indexes/view definitions, pagination, sorting and bound filters.
 - PostgreSQL SQL editor: read-only default, exact-statement modifying SQL consent,
   cancellation, bounded results, exact text/NULL values and uncertain-commit
-  reporting. External passwords and SQL remain in memory. External servers are
-  never owned or started/stopped by Fairway.
+  reporting. Saved profiles can opt in to password storage in the OS vault.
+  External servers remain under their operator's control.
 - Private PostgreSQL client/server payload 18.6. External 17.x and exactly 18.6
   are accepted; managed clusters require exactly 18.6. Real external evidence
-  covers 17.12, not every accepted patch. Remote/TLS connections, PostgreSQL role
-  administration, backups, cluster adoption/upgrades and Windows/Linux PostgreSQL
-  execution are unavailable.
+  covers 17.12. Windows x64 external loopback browsing is implemented and needs
+  native validation on the combined commit. Managed servers on Windows, desktop
+  browsing on Linux, remote/TLS explorer connections, role administration UI and
+  integrated PostgreSQL backup, restore and cluster upgrades remain unavailable.
 
 ## Release code prepared
 
@@ -56,6 +56,14 @@ real signed-app Keychain acceptance. Source archives include PostgreSQL's source
 notices, preparation recipe, manifest and pin.
 
 ## Owner credential setup
+
+Run `python3 scripts/release_candidate.py version` and
+`python3 scripts/check_release_setup.py --updater` from the repository. The
+version check is independent of credentials. The updater preflight is expected
+to reject the inherited public key until you supply your fork's public key.
+The release jobs check the Apple configuration and signed PostgreSQL artifact
+reference separately. Public Windows installer trust also requires an owner
+signing identity and [Authenticode setup](build-and-release.md#windows-authenticode-setup).
 
 Set these GitHub Actions **repository variables** in the personal fork:
 

@@ -93,6 +93,22 @@ fn profile() -> Profile {
 fn password() -> Password {
     Password::from_bytes(b"fixture-password-marker").unwrap()
 }
+#[cfg(unix)]
+#[test]
+fn profile_lease_releases_even_with_a_duplicate_descriptor() {
+    let f = Fixture::new();
+    let dir = Dir::absolute(&f.path)
+        .unwrap()
+        .existing_or_make("postgresql-connections")
+        .unwrap();
+    let lease = ProfileLease(dir.lock(".lock").unwrap());
+    let inherited = lease.0.try_clone().unwrap();
+    assert!(dir.lock(".lock").is_err());
+    drop(lease);
+    assert!(f.store.list().unwrap().is_empty());
+    drop(inherited);
+}
+
 #[test]
 fn profiles_survive_reopen_without_serializing_credentials_and_support_rename_and_forget() {
     let f = Fixture::new();

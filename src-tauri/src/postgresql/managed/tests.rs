@@ -4,6 +4,7 @@ use std::{
     fs,
     net::TcpListener,
     os::unix::fs::{symlink, PermissionsExt},
+    path::Path,
 };
 #[derive(Default)]
 struct MemoryVault(Mutex<BTreeMap<String, Secret>>);
@@ -50,6 +51,93 @@ fn fixture() -> (Scratch, Controller, Arc<MemoryVault>) {
     let c = Controller::open(&l, v.clone()).unwrap();
     (s, c, v)
 }
+
+fn verify_logical_restore(bin: &Path, scratch: &Path, port: u16, secret: &Secret) {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let command = |tool: &str, database: &str| {
+        let (read, mut write) = std::os::unix::net::UnixStream::pair().unwrap();
+        write.write_all(&secret.0).unwrap();
+        write.write_all(b"\n").unwrap();
+        write.shutdown(std::net::Shutdown::Write).unwrap();
+        let input: std::os::fd::OwnedFd = read.into();
+        let mut cmd = clean_command(bin.join(tool));
+        cmd.args(["-W", "-h", "127.0.0.1", "-U", "fairway", "-p"])
+            .arg(port.to_string())
+            .args(["-d", database])
+            .env("PGCONNECT_TIMEOUT", "5")
+            .stdin(Stdio::from(input));
+        cmd
+    };
+    let sql = |database: &str, statement: &str| {
+        let output = command("psql", database)
+            .args(["-XAt", "-v", "ON_ERROR_STOP=1", "-c", statement])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "Fixture SQL failed");
+        output.stdout
+    };
+    sql(
+        "postgres",
+        "CREATE DATABASE backup_source TEMPLATE template0",
+    );
+    sql(
+        "postgres",
+        "CREATE DATABASE backup_restore TEMPLATE template0",
+    );
+    sql(
+        "backup_source",
+        "CREATE TABLE sample (id bigint PRIMARY KEY, label text);
+         INSERT INTO sample VALUES (9007199254740993, '日本語'), (2, NULL);
+         CREATE VIEW sample_view AS SELECT * FROM sample",
+    );
+
+    let archive = scratch.join("recovery.dump");
+    let file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&archive)
+        .unwrap();
+    assert!(
+        command("pg_dump", "backup_source")
+            .args(["--format=custom", "--compress=0"])
+            .stdout(file)
+            .output()
+            .unwrap()
+            .status
+            .success(),
+        "Fixture dump failed"
+    );
+    assert!(
+        clean_command(bin.join("pg_restore"))
+            .arg("--list")
+            .arg(&archive)
+            .output()
+            .unwrap()
+            .status
+            .success(),
+        "Fixture archive is unreadable"
+    );
+    assert!(
+        command("pg_restore", "backup_restore")
+            .args(["--single-transaction", "--no-owner", "--no-privileges"])
+            .arg(&archive)
+            .output()
+            .unwrap()
+            .status
+            .success(),
+        "Fixture restore failed"
+    );
+    let check = "SELECT id, COALESCE(label, '<null>') FROM sample_view ORDER BY id";
+    assert_eq!(
+        sql("backup_restore", check),
+        "2|<null>\n9007199254740993|日本語\n".as_bytes()
+    );
+    assert_eq!(sql("backup_restore", check), sql("backup_source", check));
+}
+
 #[test]
 fn bundle_source_reading_does_not_relax_private_managed_storage() {
     let s = Scratch::new();
@@ -153,7 +241,7 @@ fn bounded_logs_never_retain_unbounded_output() {
 #[test]
 #[ignore = "Requires the explicitly provisioned pinned payload; uses memory-only fixture vault, never login Keychain"]
 fn real_pinned_runtime_scram_lifecycle_health_integrity_and_independence() {
-    let (_s, mut c, vault) = fixture();
+    let (scratch, mut c, vault) = fixture();
     c.source = std::env::var_os("FAIRWAY_TEST_POSTGRES_PAYLOAD")
         .expect("Provide isolated pinned payload")
         .into();
@@ -231,6 +319,7 @@ fn real_pinned_runtime_scram_lifecycle_health_integrity_and_independence() {
     write.write_all(b"\n").unwrap();
     write.shutdown(std::net::Shutdown::Write).unwrap();
     let rt = c.runtime().unwrap();
+    verify_logical_restore(&rt.path.join("bin"), &scratch.0, port, &secret);
     let mut client = clean_command(rt.path.join("bin/psql"));
     let mut client = client
         .args([

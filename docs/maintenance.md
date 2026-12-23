@@ -24,7 +24,8 @@ Removing a PHP branch requires handling saved selections explicitly: preserve th
 - Windows installers have no Authenticode signature. Desktop updater signatures remain enabled independently.
 - Windows MySQL requires ANSI-compatible filesystem paths or existing short-name aliases. Non-UTF-8 code pages restrict MySQL CLI backup/export identifiers; Unicode row/query handling is supported. Failed protective backups prevent the related destructive action/update. Details are in [Data browser](data-browser.md#windows-backupexport-identifiers).
 - Linux updates are manual. The desktop Data browser and embedded terminal are Windows/macOS features.
-- PHP selection is global to the app instance. PostgreSQL PHP clients connect to a server supplied by the user. The desktop data browser has no PostgreSQL adapter, and Fairway manages no PostgreSQL server.
+- PHP selection is global to the app instance. PostgreSQL browsing supports external loopback connections on macOS arm64 and in the Windows x64 source implementation. Managed PostgreSQL 18.6 requires macOS arm64 and a verified, pinned runtime. Linux has PHP PostgreSQL drivers and no desktop explorer. PostgreSQL backup and cluster upgrades are separate from Fairway's MySQL backup and updater. See [PostgreSQL integration](postgresql-integration.md) and [backup and restore](backup-and-restore.md#postgresql).
+- The Node Projects runner and six-template creation wizard are macOS features. The underlying fnm tools are available separately on macOS, Windows and Linux.
 - Trust-anchor constraint enforcement differs between clients; encoded root constraints alone do not establish every browser's enforcement. [Security boundaries](security-boundaries.md) documents the verifier behavior and test controls.
 
 These describe the current implementation and can be improved. They are not permanent scope restrictions or release-stage exceptions.

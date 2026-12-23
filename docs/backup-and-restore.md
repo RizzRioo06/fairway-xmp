@@ -53,3 +53,52 @@ Open phpMyAdmin and check database names, expected tables, row counts, and repre
 The native smoke test imports its SQL dump through the bundled client into a **fresh isolated MySQL instance**. It verifies multiple databases, data, a view, foreign-key enforcement, a trigger, a procedure, a function, a disabled event, and a PHP response. It also checks repeated exports preserve previous files and failed export setup leaves no `.partial` files.
 
 The physical `mysql-8.4-before-9.7-*` upgrade backup is different from a SQL export. Follow its included README, using the matching previous MySQL version and restoring credentials/settings/version markers together. Never open that physical backup with the newer server.
+
+## PostgreSQL
+
+Fairway's **Back up databases** action and updater backup cover MySQL.
+Use a separate PostgreSQL backup before maintenance or an upgrade. For an
+external server, use the database owner's backup policy and authorized tools.
+For a Fairway-managed cluster, Fairway keeps the cluster on disk and uses a
+private Keychain credential. A manual client workflow requires a separately
+authorized login with access to the database. If you lack one, ask the database
+owner to provision an appropriate login or perform the backup. Existing cluster
+files and saved connection profiles do not contain a logical backup.
+
+For a local development database, use `pg_dump` from the same PostgreSQL major
+version as the source, and record the server version, database, roles and required
+extensions with the backup. The tools below must already be on your PATH. Use the
+confirmed source port and database name, and enter the password at the prompt.
+`--compress=0` also works with Fairway's minimal macOS payload. A dump covers
+one database. Plan roles, tablespaces and extension availability separately.
+See the [PostgreSQL pg_dump reference](https://www.postgresql.org/docs/18/app-pgdump.html).
+
+Example for a POSIX shell. Replace the development names and port with your
+authorized source. Keep the finished archive in private backup storage separate
+from the original database disk.
+
+```sh
+backup_dir=$(mktemp -d "$PWD/fairway-pg-backup.XXXXXX") &&
+  pg_dump -W -h 127.0.0.1 -p 5432 -U backup_user -d project_db \
+    --format=custom --compress=0 --file="$backup_dir/project.dump.partial" &&
+  pg_restore --list "$backup_dir/project.dump.partial" > "$backup_dir/contents.txt" &&
+  mv "$backup_dir/project.dump.partial" "$backup_dir/project.dump"
+```
+
+Restore only a trusted archive into a **new empty database** on a disposable
+compatible server. Verify the port, database name and login before running the
+command. The example maps object ownership to the restore login and omits
+grants. Reapply and verify roles, ownership and grants separately if required for
+recovery. Keep the original database and archive until you have checked schema,
+constraints, row counts, representative records and an application read against
+the recovery database. See the [PostgreSQL pg_restore reference](https://www.postgresql.org/docs/18/app-pgrestore.html).
+
+```sh
+pg_restore -W -h 127.0.0.1 -p 55432 -U restore_user -d project_restore \
+  --single-transaction --no-owner --no-privileges "$backup_dir/project.dump"
+```
+
+The managed server requires the pinned PostgreSQL 18.6 runtime. Major upgrades
+or migrations require a separately planned and verified restore. Keep the source
+cluster intact until the destination is verified. Do not point a new runtime at
+an existing Fairway cluster or replace the current pin to recover data.

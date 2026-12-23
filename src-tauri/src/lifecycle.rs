@@ -10,10 +10,10 @@ use std::{
 /// Both stacks must get a cleanup attempt even when either is unavailable.
 /// Keep this separate from PHP Start All/Stop All, which never controls Node.
 pub(crate) fn stop_components(
-    node: impl FnOnce() -> Result<(), String>,
-    php: impl FnOnce() -> Result<(), String>,
+    first: impl FnOnce() -> Result<(), String>,
+    second: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    let errors: Vec<_> = [node(), php()]
+    let errors: Vec<_> = [first(), second()]
         .into_iter()
         .filter_map(Result::err)
         .collect();
@@ -426,7 +426,10 @@ mod tests {
     #[test]
     fn combined_shutdown_attempts_every_workload_and_preserves_all_errors() {
         use std::cell::RefCell;
-        for failures in 0..16 {
+        for (php_first, failures) in [false, true]
+            .into_iter()
+            .flat_map(|order| (0..16).map(move |failures| (order, failures)))
+        {
             let calls = RefCell::new(Vec::new());
             let stop = |name: &'static str, bit: usize| {
                 calls.borrow_mut().push(name);
@@ -436,26 +439,25 @@ mod tests {
                     Ok(())
                 }
             };
-            let result = stop_components(
-                || {
-                    stop_managed_work(
-                        || stop("installations", 0),
-                        || stop("projects", 1),
-                        || stop("postgres", 2),
-                    )
-                },
-                || stop("php", 3),
-            );
-            assert_eq!(
-                *calls.borrow(),
-                ["installations", "projects", "postgres", "php"]
-            );
-            let expected: Vec<_> = calls
-                .borrow()
-                .iter()
-                .enumerate()
-                .filter(|(bit, _)| failures & (1 << bit) != 0)
-                .map(|(_, name)| *name)
+            let managed = || {
+                stop_managed_work(
+                    || stop("installations", 0),
+                    || stop("projects", 1),
+                    || stop("postgres", 2),
+                )
+            };
+            let php = || stop("php", 3);
+            let (result, order) = if php_first {
+                (stop_components(php, managed), [3, 0, 1, 2])
+            } else {
+                (stop_components(managed, php), [0, 1, 2, 3])
+            };
+            let names = ["installations", "projects", "postgres", "php"];
+            assert_eq!(*calls.borrow(), order.map(|bit| names[bit]));
+            let expected: Vec<_> = order
+                .into_iter()
+                .filter(|bit| failures & (1 << bit) != 0)
+                .map(|bit| names[bit])
                 .collect();
             if expected.is_empty() {
                 assert!(result.is_ok());

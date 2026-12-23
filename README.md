@@ -74,9 +74,11 @@ The control panel provides service controls, port settings, logs, database backu
 
 ## PostgreSQL client support
 
-Fairway includes `pdo_pgsql` and `pgsql` in every bundled PHP version (8.2–8.5) on Windows, macOS and Linux. Your PHP applications and Composer projects can connect to a PostgreSQL server you provide, without installing extra PHP drivers. This is additional client support: Fairway does not ship or manage a PostgreSQL server, and the desktop Data browser supports MySQL and SQLite only. Fairway’s environment backup/updater does not back up or upgrade external PostgreSQL databases.
+Fairway includes `pdo_pgsql` and `pgsql` in every bundled PHP version (8.2–8.5) on Windows, macOS and Linux. Your PHP applications and Composer projects can connect to a PostgreSQL server without installing extra PHP drivers.
 
-See [PostgreSQL connection examples and requirements](docs/postgres-client-support.md).
+On this branch, **Browse Data → PostgreSQL** supports external loopback connections on macOS arm64 and Windows x64. macOS arm64 also supports an explicitly initialized Fairway-managed PostgreSQL 18.6 cluster after provisioning the pinned runtime. Windows native browsing still needs qualification. Fairway's automatic backups and updater do not back up or upgrade PostgreSQL clusters.
+
+See [PHP connection examples](docs/postgres-client-support.md), [desktop support and limits](docs/postgresql-integration.md) and [PostgreSQL backup and restore](docs/backup-and-restore.md#postgresql).
 
 Fairway also includes `sockets`, SOAP and LDAP across all bundled PHP versions and platforms, plus `pcntl`/`posix` on macOS and Linux for CLI workers. Redis projects can install Predis through Composer and connect to a server they provide. See [PHP clients and worker support](docs/php-client-support.md) for project setup and platform differences.
 
@@ -135,6 +137,11 @@ For projects with their own development server, run the usual command, such as L
 ## Node.js on macOS and Windows
 
 See [Node tools](docs/node-tools.md) for storage, activation and troubleshooting across platforms.
+
+On this branch, **Node Projects** on macOS registers existing projects and creates
+new ones from six local templates. Choose a Node runtime per project. Dependency
+installation and starting a project require separate confirmation. See [Node
+project creation](docs/node-project-creation.md).
 
 The macOS and Windows apps include **fnm**, the upstream Node version manager. The separate **Settings → Node.js** card highlights the version, source manager and executable detected in your login shell (macOS) or current user/system PATH (Windows). **If you already have fnm or a populated fnm store, Fairway shows read-only information and brief CLI guidance; it does not manage those versions or change their default.** Otherwise, **Manage Node.js** opens automatically when no active Node is detected; otherwise it starts collapsed. It offers the latest release in each major from Node 20 onward, including non-LTS majors, and lets you use or uninstall an installed version. Other installations are shown with their manager and path. Node itself is downloaded only when requested.
 

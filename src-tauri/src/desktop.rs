@@ -1113,7 +1113,7 @@ async fn install_update(
     );
     app.state::<Arc<crate::postgresql::explorer::Explorer>>()
         .cancel_all();
-    access(state.inner().clone(), crate::updates::prepare).await?;
+    let state = state.inner().clone();
     let nodes = app
         .state::<Arc<crate::node_projects::NodeProjects>>()
         .inner()
@@ -1127,18 +1127,29 @@ async fn install_update(
         .inner()
         .clone();
     creation.cancel_installations_for_shutdown();
+    let preparation_state = state.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::lifecycle::stop_managed_work(
-            || creation.stop_installations().map_err(|error| error.message),
-            || nodes.stop_all_runs().map_err(|error| error.message),
-            || postgres.stop_for_shutdown().map_err(|error| error.message),
+        crate::lifecycle::stop_components(
+            || {
+                let mut startup = preparation_state
+                    .lock()
+                    .map_err(|_| "The service manager is unavailable. Restart Fairway XMP.")?;
+                crate::updates::prepare(startup.manager()?)
+            },
+            || {
+                crate::lifecycle::stop_managed_work(
+                    || creation.stop_installations().map_err(|error| error.message),
+                    || nodes.stop_all_runs().map_err(|error| error.message),
+                    || postgres.stop_for_shutdown().map_err(|error| error.message),
+                )
+            },
         )
     })
     .await
-    .map_err(|_| "Managed-service cleanup failed; update was not installed".to_string())??;
+    .map_err(|_| "Update preparation could not complete; update was not installed".to_string())??;
     app.state::<crate::terminal::Terminals>().close_all();
     // Windows exits inside install(); post-install cleanup is unreachable.
-    access(state.inner().clone(), |m| remove_app_marker(m)).await?;
+    access(state.clone(), |m| remove_app_marker(m)).await?;
     let _ = app.emit(
         "fairway-update-progress",
         serde_json::json!({"phase": "installing"}),
@@ -1154,7 +1165,7 @@ async fn install_update(
     .map_err(|e| e.to_string())
     .and_then(|r| r);
     if let Err(error) = result {
-        access(state.inner().clone(), |m| {
+        access(state, |m| {
             crate::config::atomic_write(
                 &m.layout.data.join("app.pid"),
                 std::process::id().to_string().as_bytes(),

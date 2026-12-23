@@ -138,8 +138,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features
 
 The browser fixture runs no project script, npm installation, database server or
 OS vault. Lifecycle tests verify cleanup attempts and error retention for Node
-installations, project runs, PostgreSQL and the existing PHP cleanup, including
-failure combinations. They do not establish native Quit/update acceptance.
+installations, project runs, PostgreSQL and the PHP stack. They cover all 16
+failure combinations in each order used by Quit and update preparation. They do
+not exercise a native Quit dialog or installer replacement.
 For desktop static checks without copying the staged runtime:
 
 ```sh
@@ -148,6 +149,17 @@ TAURI_CONFIG='{"bundle":{"resources":[]}}' cargo clippy --manifest-path src-taur
 
 This config is only for the headless check; it does not verify installer resources.
 Node templates retain their existing macOS-only native support boundary.
+
+For native qualification on the same checkout, run the [Node installation
+matrix](node-project-creation.md#qualification-and-limitations) with the reviewed
+npm cache and the staged PHP runtime, then the [PostgreSQL native
+fixtures](postgresql-stage3-verification.md#reproduction) with the pinned payload.
+Run the PHP service smoke above for the rest of the bundled stack. Use separate
+scratch profiles and record the fixture tool versions. The PostgreSQL lifecycle
+fixture also dumps an authenticated scratch database and restores it into a
+fresh database, then compares exact rows and the restored view. These checks
+exercise the backends separately. The combined browser test exercises navigation
+and cancellation through a simulated bridge.
 
 ## PostgreSQL integration Stage 1 (read-only)
 
@@ -190,8 +202,8 @@ exact-type rows, read-only/write consent, bounds, timeout, cancellation/owner-lo
 and restricted external-role fixtures. Signed runtime/Keychain acceptance remains
 unverified. No graphical PostgreSQL workspace is implemented or simulated here.
 
-The current uncommitted graphical workspace and real Summit 17.12 connection work
-are covered separately in [native workspace acceptance](postgresql-native-acceptance.md).
+The earlier graphical workspace and real Summit 17.12 connection work are
+covered separately in [native workspace acceptance](postgresql-native-acceptance.md).
 Use its headless native check for real database evidence and its isolated launch
 commands for operator Mac GUI acceptance. `dev:ui` remains simulated throughout.
 

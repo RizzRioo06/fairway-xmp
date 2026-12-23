@@ -23,6 +23,19 @@ pub(super) struct Store {
     gate: Mutex<()>,
     vault: Arc<dyn Vault>,
 }
+#[cfg(unix)]
+struct ProfileLease(std::fs::File);
+
+#[cfg(unix)]
+impl Drop for ProfileLease {
+    fn drop(&mut self) {
+        use std::os::fd::AsRawFd;
+        // A concurrent fork can retain the open file description until exec,
+        // even with close-on-exec. Release the operation lock before closing it.
+        unsafe { libc::flock(self.0.as_raw_fd(), libc::LOCK_UN) };
+    }
+}
+
 fn io(_: crate::postgresql::Error) -> Error {
     fail(
         Code::Unavailable,
@@ -64,6 +77,8 @@ impl Store {
             .existing_or_make("postgresql-connections")
             .map_err(io)?;
         let _lease = dir.lock(".lock").map_err(io)?;
+        #[cfg(unix)]
+        let _lease = ProfileLease(_lease);
         dir.assert_path(&path.join("postgresql-connections"))
             .map_err(io)?;
         let mut journal = if dir.exists("profiles.json").map_err(io)? {

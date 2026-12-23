@@ -59,8 +59,10 @@ unknown-publisher prompt; approve only your trusted download if your policy allo
 The installer includes the offline WebView2 installer configured by the project.
 
 PHP, Nginx/MySQL, sites, mail, MySQL/SQLite browsing, terminal and optional Node
-management remain available. PostgreSQL browsing/managed services and the macOS
-Node Projects workspace are not implemented for Windows. Updates are manual.
+management remain available. The combined branch implements external loopback
+PostgreSQL browsing on Windows. Verify it using a successful Windows native
+fixture and the installer built from the intended commit. Managed PostgreSQL
+and the Node Projects workspace remain macOS features. Updates are manual.
 
 ## Build boundaries
 

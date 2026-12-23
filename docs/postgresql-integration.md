@@ -52,9 +52,11 @@ No server data directory/PID/service identity or lifecycle authority belongs to 
 target. `transport:verifyFull` records the required remote policy but currently
 returns `unavailable`: the pinned minimal client has no TLS. No downgrade, CA bypass,
 external configuration write or personal libpq service/password-file inheritance
-occurs. Both paths currently require the separately provisioned verified macOS
-arm64 client and a server reporting exactly 18.6; no other version/platform/remote
-combination is claimed qualified by these fixtures.
+occurs. Managed connections require macOS arm64, the separately provisioned
+verified runtime and exactly PostgreSQL 18.6. External browsing accepts 17.x and
+exactly 18.6 using the verified macOS client or the pinned Windows DLLs. The
+[Windows native qualification](#windows-external-browsing-implementation-2026-11-27)
+is still pending.
 
 ### Catalog, rows and SQL
 
@@ -572,7 +574,8 @@ evidence from current implementation and unresolved acceptance.
 
 ## Windows external browsing implementation (2026-11-27)
 
-The Windows implementation is on `feature/postgresql-windows`. Browse Data's
+The Windows implementation originated on `feature/postgresql-windows` and is
+included on `feature/node-postgresql-integration`. Browse Data's
 PostgreSQL tab now exposes external local connections, saved profiles, schemas,
 tables/views, exact text/NULL rows, filters, metadata and the existing SQL editor.
 The source implementation is not yet qualified by a Windows build/native run.

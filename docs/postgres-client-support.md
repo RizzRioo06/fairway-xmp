@@ -2,14 +2,14 @@
 
 Current source builds include PHP's `pdo_pgsql` and `pgsql` extensions, with their client libraries, in every bundled PHP version (8.2–8.5) on Windows, macOS and Linux. Both PHP CLI/Composer and web requests through Nginx/PHP can use them. Verify driver availability when using a downloaded build.
 
-Supply your own running PostgreSQL server, locally, in a container, or on another host. Configure your project with that server's host, port, database, username, password and any required TLS settings. Its network access and database permissions determine which operations your application can perform. PostgreSQL does not require Fairway's MySQL service to be running.
+Configure your project with a running PostgreSQL server's host, port, database, username, password and any required TLS settings. PHP can connect to a local server, a container, or another host as permitted by its network and database settings. PostgreSQL does not require Fairway's MySQL service to be running.
 
-Fairway includes no PostgreSQL server, `psql`, `pg_dump` or PostgreSQL service controls. The desktop data browser supports MySQL/SQLite. Install any administration tools separately. Fairway's environment backups and updater protect its own MySQL data; external PostgreSQL databases keep their own backup and upgrade process. phpMyAdmin remains MySQL-only.
-
-Phase 2 [Stage 1 architecture and discovery](postgresql-integration.md) adds only
-read-only tool discovery and explicit version-inspection IPC. It does not change
-this client-only packaging, start servers, connect to databases, or add a PostgreSQL
-explorer yet.
+The [desktop PostgreSQL workspace](postgresql-integration.md) handles external
+loopback connections on macOS arm64 and in the Windows x64 source implementation.
+The separately provisioned macOS runtime can also run an explicitly initialized
+managed server. These desktop features are independent of PHP driver support.
+Fairway's automatic backups cover MySQL. Use a separate [PostgreSQL backup
+procedure](backup-and-restore.md#postgresql). phpMyAdmin remains MySQL-only.
 
 ## Verify the PHP drivers
 

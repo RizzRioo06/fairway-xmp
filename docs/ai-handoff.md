@@ -1,5 +1,42 @@
 # AI handoff
 
+## Combined branch reliability review (2026-12-23)
+
+- Reproduced intermittent saved-profile failures in the parallel PostgreSQL
+  suite and isolated the failure to lock acquisition. Unix profile operations
+  now explicitly unlock before closing the descriptor. This handles the case
+  where a concurrent fork briefly retains a descriptor until exec. Long-lived
+  runtime and cluster leases use their existing lifetime rules. A duplicate
+  descriptor regression and 30 consecutive parallel PostgreSQL runs passed.
+- The updater attempts Node installer, Node project and managed PostgreSQL
+  cleanup even when PHP/MySQL preparation fails. The verified update still
+  requires successful preparation before installer replacement. Lifecycle
+  tests cover all 16 failure combinations in each Quit and update order.
+  Settings now identifies MySQL as the database the updater backs up.
+- All 40 PostgreSQL tests passed, including both opt-in native tests with the
+  pinned 18.6 payload and an in-memory vault. The lifecycle fixture verified a
+  custom-format dump and restore into a fresh database in a disposable cluster,
+  including a view, Unicode, NULL and a bigint. A manual recovery procedure is in
+  [Backup and restore](backup-and-restore.md#postgresql).
+- The PHP/Nginx/MySQL smoke passed with PHP 8.2–8.5 and a real MySQL backup and
+  restore. All 13 native Node installation tests passed, including 18
+  template/runtime combinations using Node 22.23.4, 24.20.0 and 26.12.1,
+  concurrent Vite servers, registry failures and PHP coexistence. The four
+  combined browser cases and 12 startup/update browser cases passed. The browser
+  suites simulate native commands. Production frontend build, 80 TypeScript tests, 116 Python tests,
+  eight lifecycle tests and strict all-feature desktop Clippy passed. Clippy
+  skipped Tauri resource copying using the documented headless override.
+- Version metadata agrees on `0.2.0-rc.1`. The local updater preflight rejects
+  the inherited public key as expected. A signed release still needs the fork
+  owner's updater key, Apple identities, reviewed signed PostgreSQL artifact and
+  committed pin. Public Windows installer trust needs an Authenticode identity.
+  See [fork release setup](fork-release.md#owner-credential-setup).
+- Next, exercise combined Quit/relaunch and saved profiles in an isolated Mac
+  GUI profile, then qualify Windows external PostgreSQL on the intended commit.
+  Keep Docker/Compose and integrated PostgreSQL backups separate from this
+  reliability work. No CI dispatch, installer build, real OS-vault check,
+  signed replacement or publication ran here.
+
 ## Node templates and PostgreSQL integration (2026-12-09)
 
 - Owner authorized checkpointing current work and combining Node templates with
