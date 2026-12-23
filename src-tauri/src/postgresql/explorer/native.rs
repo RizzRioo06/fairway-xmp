@@ -10,12 +10,12 @@ use std::{
     time::{Duration, Instant},
 };
 type Ptr = *mut c_void;
-macro_rules! api {($($field:ident:$symbol:literal($($arg:ty),*)->$ret:ty),* $(,)?)=>{
-struct Api{library:Ptr,$($field:unsafe extern "C" fn($($arg),*)->$ret),*}
+macro_rules! api {($($(#[$attr:meta])* $field:ident:$symbol:literal($($arg:ty),*)->$ret:ty),* $(,)?)=>{
+struct Api{library:Ptr,$($(#[$attr])* $field:unsafe extern "C" fn($($arg),*)->$ret),*}
 impl Api {fn load(path:&std::path::Path)->Result<Self>{
     let library=super::native_library::open(path)?;
     use super::native_library::get;
-    let result=(||{Ok(Self{library,$($field:unsafe{get(library,CStr::from_bytes_with_nul(concat!($symbol,"\0").as_bytes()).unwrap())?}),*})})();
+    let result=(||{Ok(Self{library,$($(#[$attr])* $field:unsafe{get(library,CStr::from_bytes_with_nul(concat!($symbol,"\0").as_bytes()).unwrap())?}),*})})();
     if result.is_err(){unsafe{super::native_library::close(library);}}
     result
 }}
@@ -35,8 +35,22 @@ api! {
     tag:"PQcmdStatus"(Ptr)->*const i8, affected:"PQcmdTuples"(Ptr)->*const i8, clear:"PQclear"(Ptr)->(),
     error_field:"PQresultErrorField"(Ptr,i32)->*const i8, transaction:"PQtransactionStatus"(Ptr)->i32,
     notice:"PQsetNoticeProcessor"(Ptr,Option<unsafe extern "C" fn(Ptr,*const i8)>,Ptr)->Option<unsafe extern "C" fn(Ptr,*const i8)>,
-    cancel_create:"PQcancelCreate"(Ptr)->Ptr,cancel_start:"PQcancelStart"(Ptr)->i32,cancel_poll:"PQcancelPoll"(Ptr)->i32,
-    cancel_socket:"PQcancelSocket"(Ptr)->i32,cancel_finish:"PQcancelFinish"(Ptr)->()
+    #[cfg(target_os = "macos")]
+    cancel_create:"PQcancelCreate"(Ptr)->Ptr,
+    #[cfg(target_os = "macos")]
+    cancel_start:"PQcancelStart"(Ptr)->i32,
+    #[cfg(target_os = "macos")]
+    cancel_poll:"PQcancelPoll"(Ptr)->i32,
+    #[cfg(target_os = "macos")]
+    cancel_socket:"PQcancelSocket"(Ptr)->i32,
+    #[cfg(target_os = "macos")]
+    cancel_finish:"PQcancelFinish"(Ptr)->(),
+    #[cfg(windows)]
+    get_cancel:"PQgetCancel"(Ptr)->Ptr,
+    #[cfg(windows)]
+    send_cancel:"PQcancel"(Ptr,*mut i8,i32)->i32,
+    #[cfg(windows)]
+    free_cancel:"PQfreeCancel"(Ptr)->(),
 }
 struct Connection {
     ptr: Ptr,
@@ -104,6 +118,7 @@ impl Connection {
         }
         Ok(())
     }
+    #[cfg(target_os = "macos")]
     fn cancel_query(&self) {
         unsafe {
             let c = (self.api.cancel_create)(self.ptr);
@@ -123,13 +138,34 @@ impl Connection {
             (self.api.cancel_finish)(c);
         }
     }
+    #[cfg(windows)]
+    fn cancel_query(&self) {
+        // The pinned libpq 16 client offers blocking cancellation. This worker
+        // only connects over loopback and the supervising Job Object owns its
+        // deadline, so a stalled cancel cannot block the desktop process.
+        unsafe {
+            let cancel = (self.api.get_cancel)(self.ptr);
+            if cancel.is_null() {
+                return;
+            }
+            let mut ignored = [0; 256];
+            (self.api.send_cancel)(cancel, ignored.as_mut_ptr(), ignored.len() as i32);
+            (self.api.free_cancel)(cancel);
+        }
+    }
     fn connect(e: &Envelope, cancel: Arc<AtomicBool>) -> Result<Self> {
         let api = Api::load(&super::native_library::path(&e.runtime))?;
         let version = unsafe { (api.version)() };
-        if !(170000..190000).contains(&version) {
+        let supported = if cfg!(windows) {
+            // This is the version exported by the currently pinned PHP DLL.
+            version == 160015
+        } else {
+            (170000..190000).contains(&version)
+        };
+        if !supported {
             return Err(fail(
                 Code::Unavailable,
-                "PostgreSQL client 17.x or 18.x with asynchronous cancellation is required",
+                "The verified PostgreSQL client reports an unsupported version",
             ));
         }
         // Passwords go only through private stdin/memory. libpq never expands a conninfo dbname.

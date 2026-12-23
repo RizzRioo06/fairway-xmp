@@ -23,6 +23,16 @@
   fixture. The fixture exited with an opaque error before packaging. Its
   follow-up reports the failing stage and fixed error categories, and runs the
   check just after runtime staging so a failure stops the job sooner.
+- [Windows diagnostic run 51297216313](https://github.com/RizzRioo06/fairway-xmp/actions/runs/51297216313)
+  on `6628bb8` confirmed that the first schema request could not load the
+  required bundled client API. Static inspection of the checksum-verified
+  Windows PHP archive identified libpq 16.15. It has the connection-specific
+  cancellation functions but lacks
+  the five newer asynchronous cancellation exports. The Windows worker now
+  uses the exported API within its existing process deadline. The Mac client,
+  allowed server versions, runtime pins and database ownership rules are
+  unchanged. The Mac PostgreSQL suite and native query/cancellation fixture
+  passed with this change.
 
 ## Combined branch reliability review (2026-12-23)
 

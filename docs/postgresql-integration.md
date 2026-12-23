@@ -595,10 +595,12 @@ client trust automatically. This is not a renderer or runtime-environment overri
 Both the parent and helper validate the embedded pin against bounded runtime
 files, reject reparse points/hard links/unlisted DLLs, and hold shared-read file
 and ancestor handles through execution. `LoadLibraryExW` uses the verified absolute
-client path with DLL-directory/System32 dependency search. The client must export
-the PostgreSQL 17+ asynchronous cancellation APIs; unsupported clients fail closed.
-The private connection explicitly disables TLS/GSS and uses the NUL device instead
-of inherited password files. Only literal loopback addresses are accepted.
+client path with DLL-directory/System32 dependency search. The pinned Windows PHP
+DLL reports libpq 16.15. Windows uses its connection-specific cancellation API
+inside the bounded worker. macOS uses asynchronous cancellation with its separate
+client. The private Windows connection explicitly disables TLS/GSS, uses the NUL
+device instead of inherited password files, and accepts only literal loopback
+addresses. The supported server versions are unchanged.
 
 The same query engine and pg_catalog SQL are reused. Windows nonblocking libpq
 polling is paced without casting socket handles through a Unix poll ABI. Query
