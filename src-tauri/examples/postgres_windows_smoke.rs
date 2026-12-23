@@ -4,8 +4,8 @@ fn main() {
         return;
     }
     #[cfg(windows)]
-    if run().is_err() {
-        eprintln!("Windows PostgreSQL fixture failed; credentials and server diagnostics withheld");
+    if let Err(stage) = run() {
+        eprintln!("Windows PostgreSQL fixture failed: {stage}");
         std::process::exit(1);
     }
     #[cfg(not(windows))]
@@ -15,7 +15,25 @@ fn main() {
     }
 }
 #[cfg(any(windows, test))]
-fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn operation_failure(
+    stage: &str,
+    error: fairway_core::postgresql::explorer_contract::Error,
+) -> String {
+    // Report only fixed labels. The worker's message may contain server text.
+    let reason = match error.message.as_str() {
+        "Verified Windows PostgreSQL connection tools are unavailable. Use a matching Windows app build with its bundled runtime" => "bundled client verification",
+        "Pinned PostgreSQL client unavailable" => "bundled client load",
+        "Pinned PostgreSQL client API unavailable" => "bundled client API",
+        "Private worker job unavailable" | "Private worker containment unavailable" => "worker containment",
+        "Query worker unavailable" | "Windows system directory unavailable" => "worker launch",
+        "Query worker ended without a verified outcome" => "worker exited without result",
+        _ => "details withheld",
+    };
+    format!("{stage}: {:?} ({reason})", error.code)
+}
+
+#[cfg(any(windows, test))]
+fn run() -> Result<(), String> {
     use fairway_core::{
         config::Layout,
         postgresql::{explorer::Explorer, explorer_contract::*, Managed},
@@ -34,14 +52,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         connection: Connect,
     }
     let mut bytes = Vec::new();
-    std::io::stdin().take(65537).read_to_end(&mut bytes)?;
+    std::io::stdin()
+        .take(65537)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "Could not read fixture input")?;
     if bytes.len() > 65536 {
         return Err("Fixture input too large".into());
     }
-    let input: Input = serde_json::from_slice(&bytes)?;
+    let input = serde_json::from_slice::<Input>(&bytes);
     for b in &mut bytes {
         unsafe { std::ptr::write_volatile(b, 0) };
     }
+    let input = input.map_err(|_| "Invalid fixture input")?;
     if !input.root.is_absolute() || !input.runtime.is_absolute() || input.root.exists() {
         return Err("Expected a fresh absolute fixture root and packaged runtime".into());
     }
@@ -51,7 +73,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         } => (host.clone(), *port, user.clone()),
         _ => return Err("External fixture only".into()),
     };
-    std::fs::create_dir(&input.root)?;
+    std::fs::create_dir(&input.root).map_err(|_| "Could not create fixture root")?;
     let layout = Layout {
         home: input.root.join("home"),
         data: input.root.join("data"),
@@ -59,13 +81,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         www: input.root.join("www"),
         bin: input.root.join("bin"),
     };
-    std::fs::create_dir(&layout.home)?;
-    std::fs::create_dir(&layout.data)?;
+    std::fs::create_dir(&layout.home).map_err(|_| "Could not create fixture home")?;
+    std::fs::create_dir(&layout.data).map_err(|_| "Could not create fixture data directory")?;
     let managed = Arc::new(Managed::new(Some(layout.clone())));
     let explorer = Arc::new(Explorer::default());
     let session = explorer
         .connect(input.connection)
-        .map_err(|_| "Descriptor open failed")?;
+        .map_err(|error| operation_failure("Descriptor open", error))?;
     let execute = |operation: Operation| {
         explorer.execute(
             &managed,
@@ -86,19 +108,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         },
         confirmed: true,
     };
-    let schemas = execute(Operation::Schemas).map_err(|_| "Schema request failed")?;
+    let schemas =
+        execute(Operation::Schemas).map_err(|error| operation_failure("Schema request", error))?;
     assert!(schemas
         .rows
         .iter()
         .any(|row| row.iter().any(|v| v.as_deref() == Some("public"))));
     assert!(execute(query("CREATE TABLE public.windows_fixture (id bigint PRIMARY KEY, payload text, note text, blank text)",false)).is_err());
-    let create=execute(query("CREATE TABLE public.windows_fixture (id bigint PRIMARY KEY, payload text, note text, blank text)",true)).map_err(|_|"Authorized create failed")?;
+    let create=execute(query("CREATE TABLE public.windows_fixture (id bigint PRIMARY KEY, payload text, note text, blank text)",true)).map_err(|error| operation_failure("Authorized create", error))?;
     assert_eq!(create.outcome, Outcome::Committed);
     execute(query(
         "INSERT INTO public.windows_fixture VALUES (9007199254740993, '日本', NULL, '')",
         true,
     ))
-    .map_err(|_| "Authorized insert failed")?;
+    .map_err(|error| operation_failure("Authorized insert", error))?;
     let relations = execute(Operation::Relations {
         schema: "public".into(),
     })
@@ -213,7 +236,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let deadline = Instant::now() + Duration::from_secs(8);
     let mut observed = false;
     while Instant::now() < deadline {
-        let result = execute(query(active, false)).map_err(|_| "Activity observer failed")?;
+        let result = execute(query(active, false))
+            .map_err(|error| operation_failure("Activity observer", error))?;
         if result
             .rows
             .first()
@@ -236,23 +260,28 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(result.rows[0][0].as_deref(), Some("0"));
     // Metadata integrity is checked before any DLL is loaded or server contacted.
     let shadow = input.root.join("tampered-runtime");
-    std::fs::create_dir_all(shadow.join("php/bin"))?;
-    for entry in std::fs::read_dir(layout.runtime.join("php/bin"))? {
-        let entry = entry?;
+    std::fs::create_dir_all(shadow.join("php/bin"))
+        .map_err(|_| "Could not create fixture runtime copy")?;
+    for entry in std::fs::read_dir(layout.runtime.join("php/bin"))
+        .map_err(|_| "Could not read bundled client directory")?
+    {
+        let entry = entry.map_err(|_| "Could not inspect bundled client directory entry")?;
         if entry
             .path()
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
         {
-            std::fs::copy(entry.path(), shadow.join("php/bin").join(entry.file_name()))?;
+            std::fs::copy(entry.path(), shadow.join("php/bin").join(entry.file_name()))
+                .map_err(|_| "Could not copy bundled client fixture")?;
         }
     }
     use std::io::Write;
     std::fs::OpenOptions::new()
         .append(true)
-        .open(shadow.join("php/bin/libpq.dll"))?
-        .write_all(b"tampered")?;
+        .open(shadow.join("php/bin/libpq.dll"))
+        .and_then(|mut file| file.write_all(b"tampered"))
+        .map_err(|_| "Could not modify the client fixture copy")?;
     let tampered = Managed::new(Some(Layout {
         runtime: shadow,
         ..layout
@@ -283,5 +312,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 #[test]
 fn fixture_contract_typechecks_without_running_a_server() {
-    let _: fn() -> Result<(), Box<dyn std::error::Error>> = run;
+    let _: fn() -> Result<(), String> = run;
+}
+
+#[cfg(test)]
+#[test]
+fn worker_failure_diagnostic_does_not_echo_server_messages() {
+    use fairway_core::postgresql::explorer_contract::{Code, Error, Outcome};
+
+    let error = Error {
+        code: Code::ConnectionFailed,
+        message: "fixture-password-in-untrusted-message".into(),
+        sql_state: None,
+        position: None,
+        outcome: Outcome::NotStarted,
+    };
+    assert_eq!(
+        operation_failure("Schema request", error),
+        "Schema request: ConnectionFailed (details withheld)"
+    );
 }

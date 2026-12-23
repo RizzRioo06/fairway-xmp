@@ -17,7 +17,12 @@
   browse fixture timed out in `initdb --pwprompt` before the query worker ran.
   Packaging was skipped. The follow-up uses the same noninteractive `--pwfile`
   approach as the PHP fixture, with temporary password cleanup on success and
-  failure. The fix still needs a native Windows run.
+  failure.
+- [Windows retry 51295578135](https://github.com/RizzRioo06/fairway-xmp/actions/runs/51295578135)
+  on `bceca4f` passed the cluster initialization and reached the native query
+  fixture. The fixture exited with an opaque error before packaging. Its
+  follow-up reports the failing stage and fixed error categories, and runs the
+  check just after runtime staging so a failure stops the job sooner.
 
 ## Combined branch reliability review (2026-12-23)
 
