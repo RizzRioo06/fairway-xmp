@@ -4,7 +4,6 @@ use super::run_logs::LogStream;
 #[cfg(target_os = "macos")]
 use super::PrepareRuntimeRequest;
 use super::{Error, ErrorCode, Result};
-#[cfg(any(target_os = "macos", test))]
 use serde::{Deserialize, Serialize};
 #[cfg(any(target_os = "macos", test))]
 use std::io::{BufRead, Read, Write};
@@ -13,7 +12,6 @@ pub(super) const FLAG: &str = "--node-project-runner";
 #[cfg(any(target_os = "macos", test))]
 const FRAME_LIMIT: u64 = 128 * 1024;
 
-#[cfg(any(target_os = "macos", test))]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Launch {
@@ -27,7 +25,6 @@ pub(crate) struct Launch {
     #[serde(default)]
     pub installation: Option<InstallLaunch>,
 }
-#[cfg(any(target_os = "macos", test))]
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct InstallLaunch {
