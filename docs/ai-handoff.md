@@ -1,5 +1,24 @@
 # AI handoff
 
+## Mac acceptance and Windows installer check (2026-12-23)
+
+- In the separate Mac debug profile, the operator saved a disposable PostgreSQL
+  connection, installed and started the React/Vite TypeScript template, cancelled
+  a read while Vite was running, and returned `1` from a follow-up query. The test
+  server logged a user cancellation. The install itself finished in two seconds,
+  so the manual concurrency check used the running project.
+- The recorded app, Node and esbuild processes exited. The external PostgreSQL
+  fixture stayed up. The exited app left its old PID marker in the debug profile.
+  Relaunch restored the saved connection and worked after the operator allowed
+  macOS Keychain access. No signed-app behavior was exercised.
+- [Windows run 51293306031](https://github.com/RizzRioo06/fairway-xmp/actions/runs/51293306031)
+  ran on commit `c33e0a3` with signing disabled. It passed the preliminary checks,
+  including PostgreSQL tool staging and the PHP PostgreSQL driver check. The native
+  browse fixture timed out in `initdb --pwprompt` before the query worker ran.
+  Packaging was skipped. The follow-up uses the same noninteractive `--pwfile`
+  approach as the PHP fixture, with temporary password cleanup on success and
+  failure. The fix still needs a native Windows run.
+
 ## Combined branch reliability review (2026-12-23)
 
 - Reproduced intermittent saved-profile failures in the parallel PostgreSQL

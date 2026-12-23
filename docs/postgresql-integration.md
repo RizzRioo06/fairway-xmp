@@ -612,8 +612,9 @@ No external server process is adopted, signaled or stopped.
 
 `check_windows_postgres.py --authorize-isolated-server` is wired into the Windows
 installer workflow after runtime preparation. It uses a new disposable cluster
-and its own native worker example; its password crosses private stdin, not argv,
-environment variables, config files or the user's credential store. It requires
+and its own native worker example. Initialization takes a generated password
+from a private temporary file that is immediately removed. The worker receives
+that password through private stdin. It requires
 an available test-only PostgreSQL 17.x or 18.6 installation and does not install or
 control a system service. It checks exact Unicode/large-number/NULL/empty values,
 catalogs, filters, SQL consent, authentication, observed query cancellation and

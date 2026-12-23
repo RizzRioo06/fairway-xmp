@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,33 @@ SPEC.loader.exec_module(clients)
 
 
 class WindowsPostgresFixtureTests(unittest.TestCase):
+    def test_initdb_removes_private_password_file_on_success_and_timeout(self):
+        for timeout in (False, True):
+            with self.subTest(timeout=timeout), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                secret = 'fixture-only-password'
+
+                def initialize(command, **options):
+                    password_path = Path(command[command.index('--pwfile') + 1])
+                    self.assertEqual(password_path.parent.resolve(), root.resolve())
+                    self.assertEqual(password_path.read_text(encoding='ascii'), secret + '\n')
+                    self.assertNotIn(secret, command)
+                    self.assertNotIn(secret, options['env'].values())
+                    self.assertNotIn('--pwprompt', command)
+                    self.assertEqual(options['stdin'], subprocess.DEVNULL)
+                    if timeout:
+                        raise subprocess.TimeoutExpired(command, options['timeout'])
+
+                with patch.object(clients.subprocess, 'run', side_effect=initialize) as run:
+                    args = (Path('initdb.exe'), root / 'cluster', 'fixture', secret, {})
+                    if timeout:
+                        with self.assertRaises(subprocess.TimeoutExpired):
+                            clients.initialize_fixture_cluster(*args)
+                    else:
+                        clients.initialize_fixture_cluster(*args)
+                    run.assert_called_once()
+                self.assertEqual(list(root.iterdir()), [])
+
     def test_restricted_token_gets_inherited_access_through_user_sid(self):
         root = Path('private fixture')
         sid = 'S-1-5-21-123-456-789-1001'

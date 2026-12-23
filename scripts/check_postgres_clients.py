@@ -41,6 +41,26 @@ def postgres_bin():
     raise RuntimeError('Install a PostgreSQL server for testing only, or set PGBIN to its bin directory.')
 
 
+def initialize_fixture_cluster(initdb, data, username, password, environment):
+    """Initialize under a private fixture root without an interactive prompt."""
+    password_file = tempfile.NamedTemporaryFile(
+        mode='w', encoding='ascii', prefix='.initdb-', dir=data.parent, delete=False
+    )
+    password_path = Path(password_file.name)
+    try:
+        # Close the file before initdb opens it on Windows.
+        with password_file:
+            password_file.write(password + '\n')
+        subprocess.run(
+            [str(initdb), '-D', str(data), '-U', username, '--pwfile', str(password_path),
+             '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C'],
+            env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            check=True, timeout=60,
+        )
+    finally:
+        password_path.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, default=ROOT / 'src-tauri/resources/runtime')
@@ -54,15 +74,11 @@ def main():
         if os.name == 'nt':
             grant_windows_fixture_access(root)
         password = secrets.token_hex(24)
-        password_file = root / 'password'
-        password_file.write_text(password, encoding='utf-8')
-        password_file.chmod(0o600)
         data = root / 'cluster'
         environment = {**os.environ, 'LC_ALL': 'C'}
-        subprocess.run([str(binaries / ('initdb' + suffix)), '-D', str(data), '-U', 'fairway_client_test',
-                        '--pwfile', str(password_file), '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C'],
-                       env=environment, check=True, stdout=subprocess.DEVNULL, timeout=60)
-        password_file.unlink()
+        initialize_fixture_cluster(
+            binaries / ('initdb' + suffix), data, 'fairway_client_test', password, environment
+        )
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]

@@ -283,11 +283,13 @@ python scripts/prepare_windows_postgres_fixture.py --destination "$env:RUNNER_TE
 python scripts/check_windows_postgres.py --authorize-isolated-server --postgres-bin "$env:RUNNER_TEMP/fairway-pg17-fixture/pgsql/bin"
 ```
 
-This creates/stops only its own temporary cluster. It reads its generated password
-through private stdin and never uses real Credential Manager items, personal app
-profiles or an existing database. It does not run the GUI. The installer workflow
-runs it after runtime preparation. Local Mac checks type-check the example contract
-but do **not** run the Windows worker or establish Windows compatibility.
+This creates and stops only its own temporary cluster. Cluster initialization
+uses a generated password in a private file removed as soon as initialization
+returns. The native worker receives the password over private stdin. The
+fixture never uses real Credential Manager items, personal app profiles or an
+existing database. It does not run the GUI. The installer workflow runs it
+after runtime preparation. Local Mac checks do **not** run the Windows worker
+or establish Windows compatibility.
 
 The installer runner's preinstalled PostgreSQL 14 is insufficient for this native
 fixture. The staging helper downloads EDB's PostgreSQL 17.12-2 Windows archive,
