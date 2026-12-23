@@ -33,6 +33,12 @@
   allowed server versions, runtime pins and database ownership rules are
   unchanged. The Mac PostgreSQL suite and native query/cancellation fixture
   passed with this change.
+- [Windows run 51298089704](https://github.com/RizzRioo06/fairway-xmp/actions/runs/51298089704)
+  on `a3e04ee` passed the native PostgreSQL browse and cancellation test and the
+  MySQL upgrade test. Strict Windows Clippy then stopped packaging because the
+  combined source compiled several macOS-only Node installer internals on Windows.
+  The follow-up restricts those declarations to the platforms that use them
+  and runs Clippy before the longer service tests.
 
 ## Combined branch reliability review (2026-12-23)
 

@@ -88,6 +88,7 @@ pub struct InstallRecoveryRequest {
     pub action: InstallRecoveryAction,
     pub confirmed: bool,
 }
+#[cfg(target_os = "macos")]
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct DependencyReceipt {
@@ -101,6 +102,7 @@ struct Slot {
     status: InstallStatus,
     cancel: Arc<AtomicBool>,
     active: bool,
+    #[cfg(target_os = "macos")]
     publishing: bool,
 }
 pub(super) struct Installations {
@@ -108,7 +110,11 @@ pub(super) struct Installations {
     slots: Mutex<BTreeMap<String, Slot>>,
     finished: Condvar,
     accepting: AtomicBool,
-    #[cfg(all(debug_assertions, feature = "node-install-fixtures"))]
+    #[cfg(all(
+        target_os = "macos",
+        debug_assertions,
+        feature = "node-install-fixtures"
+    ))]
     pub fixture_registry: Mutex<Option<String>>,
 }
 impl Installations {
@@ -118,10 +124,15 @@ impl Installations {
             slots: Mutex::new(BTreeMap::new()),
             finished: Condvar::new(),
             accepting: AtomicBool::new(true),
-            #[cfg(all(debug_assertions, feature = "node-install-fixtures"))]
+            #[cfg(all(
+                target_os = "macos",
+                debug_assertions,
+                feature = "node-install-fixtures"
+            ))]
             fixture_registry: Mutex::new(None),
         }
     }
+    #[cfg(target_os = "macos")]
     pub fn creation_status(&self, id: &str) -> Option<(InstallStatus, bool)> {
         self.slots
             .lock()
@@ -130,6 +141,7 @@ impl Installations {
             .find(|slot| slot.status.creation_id == id)
             .map(|slot| (slot.status.clone(), slot.active))
     }
+    #[cfg(target_os = "macos")]
     pub fn ensure_creation_idle(&self, id: &str) -> Result<()> {
         if self
             .slots
@@ -160,6 +172,7 @@ impl Installations {
             .ensure_runtime_unused(&node)
             .map_err(Into::into)
     }
+    #[cfg(target_os = "macos")]
     fn update(&self, status: &InstallStatus, active: bool) {
         let mut slots = self.slots.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(slot) = slots.get_mut(&status.job_id) {

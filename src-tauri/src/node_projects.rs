@@ -16,6 +16,7 @@ pub use execution::{
 };
 pub use run_logs::{LogBatch, LogRecord, LogStream};
 pub use runner::entrypoint as runner_entrypoint;
+#[cfg(target_os = "macos")]
 pub(crate) use runner::{InstallLaunch, Launch};
 mod isolation;
 mod manifest;
@@ -26,7 +27,9 @@ pub(crate) fn inspect_generated_manifest(root: &str) -> Result<Inspection> {
     manifest::inspect(root)
 }
 mod runtime;
-pub(crate) use isolation::{prepare_creation_runtime, prepare_creation_tools};
+pub(crate) use isolation::prepare_creation_runtime;
+#[cfg(target_os = "macos")]
+pub(crate) use isolation::prepare_creation_tools;
 pub(crate) use runtime::{discover_planning, Inventory};
 mod store;
 

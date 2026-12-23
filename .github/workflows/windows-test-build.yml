@@ -99,6 +99,7 @@ jobs:
         run: python scripts/prepare_windows_postgres_fixture.py --destination "$env:RUNNER_TEMP/fairway-pg17-fixture"
       - name: Verify external PostgreSQL browsing with isolated native workers
         run: python scripts/check_windows_postgres.py --authorize-isolated-server --postgres-bin "$env:RUNNER_TEMP/fairway-pg17-fixture/pgsql/bin"
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
       - name: Verify fnm Node management in isolated storage
         run: cargo run --manifest-path src-tauri/Cargo.toml --example node_tools_windows_smoke --no-default-features --locked -- .runtime-work/fnm-windows-smoke
       - name: Verify persistent PHP settings and real uploads
@@ -150,7 +151,6 @@ jobs:
         with:
           path: .runtime-cache
           key: ${{ steps.downloads.outputs.key }}
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
       - name: Check Windows bundle size
         run: |
           $runtimeFiles = @(Get-ChildItem 'src-tauri/resources/runtime' -File -Recurse)

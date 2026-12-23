@@ -335,6 +335,7 @@ impl Executions {
     }
     // A MainExit event precedes the helper's final descendant cleanup. Finite
     // installers must wait for reaping, without changing Exited into Stopped.
+    #[cfg(target_os = "macos")]
     pub fn wait_for_exit(&self, request: StopRequest) -> Result<RunStatus> {
         self.current(&request.id, &request.run_id)?
             .wait(Instant::now() + Duration::from_secs(22))
